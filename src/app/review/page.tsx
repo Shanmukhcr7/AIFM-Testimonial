@@ -279,7 +279,7 @@ export default function ReviewPage() {
                   )}
                 </div>
 
-                <div className="relative aspect-video overflow-hidden rounded-xl border border-white/10 bg-black">
+                <div className="relative mx-auto w-full max-w-[320px] aspect-video overflow-hidden rounded-xl border border-white/10 bg-black sm:max-w-none">
                   {hasVideo ? (
                     <video
                       src={localUrl ?? `/api/videos/stream/${q.number}`}
