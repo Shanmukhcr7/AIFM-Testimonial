@@ -87,6 +87,14 @@ export function RecordingStudio() {
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  const attachLiveStream = useCallback((el: HTMLVideoElement | null) => {
+    liveVideoRef.current = el;
+    if (el && streamRef.current && el.srcObject !== streamRef.current) {
+      el.srcObject = streamRef.current;
+      el.play().catch(() => {});
+    }
+  }, []);
+
   const currentQuestion =
     TESTIMONIAL_QUESTIONS.find((q) => q.number === currentQuestionNum) ??
     TESTIMONIAL_QUESTIONS[0];
@@ -503,13 +511,12 @@ export function RecordingStudio() {
         />
 
         {/* CENTRE: Question & Camera Preview */}
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="popLayout">
           <motion.div
             key={currentQuestion.number}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.22 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.18 }}
             className="flex flex-1 flex-col justify-center gap-5"
           >
             {/* Clean Editorial Question */}
@@ -532,7 +539,7 @@ export function RecordingStudio() {
                 phase === "recording" ||
                 phase === "paused") && (
                 <video
-                  ref={liveVideoRef}
+                  ref={attachLiveStream}
                   autoPlay
                   muted
                   playsInline
