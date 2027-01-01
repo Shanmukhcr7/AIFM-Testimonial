@@ -178,6 +178,19 @@ export function RecordingStudio() {
   }, [router, searchParams]);
 
   const startCamera = useCallback(async () => {
+    // Reuse existing active stream if all tracks are still live
+    if (
+      streamRef.current &&
+      streamRef.current.getTracks().some((t) => t.readyState === "live")
+    ) {
+      if (liveVideoRef.current && liveVideoRef.current.srcObject !== streamRef.current) {
+        liveVideoRef.current.srcObject = streamRef.current;
+        await liveVideoRef.current.play().catch(() => {});
+      }
+      setPhase("ready");
+      return;
+    }
+
     stopStream();
     setCameraError(null);
 
@@ -236,8 +249,10 @@ export function RecordingStudio() {
     }
   }, [stopStream]);
 
+  const submissionId = submission?.submissionId;
+
   useEffect(() => {
-    if (!submission) return;
+    if (!submissionId) return;
     let active = true;
 
     async function checkLocalOrStartCamera() {
@@ -248,10 +263,7 @@ export function RecordingStudio() {
       setElapsedSeconds(0);
 
       try {
-        const local = await getLocalRecording(
-          submission!.submissionId,
-          currentQuestionNum
-        );
+        const local = await getLocalRecording(submissionId!, currentQuestionNum);
         if (!active) return;
 
         if (local && local.blob && local.blob.size > 0) {
@@ -276,7 +288,21 @@ export function RecordingStudio() {
     return () => {
       active = false;
     };
-  }, [submission, currentQuestionNum, startCamera, stopTimer, revokePreviewUrl]);
+  }, [submissionId, currentQuestionNum, startCamera, stopTimer, revokePreviewUrl]);
+
+  // Always ensure live <video> has the active stream attached whenever phase returns to ready/recording
+  useEffect(() => {
+    if (
+      (phase === "ready" || phase === "recording" || phase === "paused") &&
+      liveVideoRef.current &&
+      streamRef.current
+    ) {
+      if (liveVideoRef.current.srcObject !== streamRef.current) {
+        liveVideoRef.current.srcObject = streamRef.current;
+      }
+      liveVideoRef.current.play().catch(() => {});
+    }
+  }, [phase, currentQuestionNum]);
 
   useEffect(() => {
     return () => {
@@ -322,7 +348,6 @@ export function RecordingStudio() {
         setRecordedBlob(blob);
         setRecordedMimeType(actualMime);
         setRecordedPreviewUrl(url);
-        stopStream();
         setPhase("preview");
 
         if (submission) {
@@ -511,16 +536,17 @@ export function RecordingStudio() {
         />
 
         {/* CENTRE: Question & Camera Preview */}
-        <AnimatePresence mode="popLayout">
-          <motion.div
-            key={currentQuestion.number}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.18 }}
-            className="flex flex-1 flex-col justify-center gap-5"
-          >
-            {/* Clean Editorial Question */}
-            <div className="space-y-1.5 text-center sm:space-y-2">
+        <div className="flex flex-1 flex-col justify-center gap-5">
+          {/* Clean Editorial Question (animates smoothly without unmounting camera) */}
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={currentQuestion.number}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.16 }}
+              className="space-y-1.5 text-center sm:space-y-2"
+            >
               <p className="text-xs font-medium tracking-[0.14em] text-[#5277E8] uppercase">
                 {currentQuestion.title}
               </p>
@@ -530,22 +556,25 @@ export function RecordingStudio() {
               <p className="mx-auto max-w-xl text-xs text-[#64748B] sm:text-sm">
                 {currentQuestion.hint} · Recommended {currentQuestion.recommendedDuration}
               </p>
-            </div>
+            </motion.div>
+          </AnimatePresence>
 
-            {/* Compact 16:9 Rounded Camera Preview */}
-            <div className="relative mx-auto w-full max-w-[320px] sm:max-w-[400px] overflow-hidden rounded-2xl border border-[#E9EDF3] bg-[#F8FAFC] shadow-[0_4px_20px_rgba(23,32,51,0.06)] aspect-video">
-              {(phase === "initializing" ||
+          {/* Compact 16:9 Rounded Camera Preview (stays mounted across questions) */}
+          <div className="relative mx-auto w-full max-w-[320px] sm:max-w-[400px] overflow-hidden rounded-2xl border border-[#E9EDF3] bg-[#F8FAFC] shadow-[0_4px_20px_rgba(23,32,51,0.06)] aspect-video">
+            <video
+              ref={attachLiveStream}
+              autoPlay
+              muted
+              playsInline
+              className={`h-full w-full -scale-x-100 object-cover ${
+                phase === "initializing" ||
                 phase === "ready" ||
                 phase === "recording" ||
-                phase === "paused") && (
-                <video
-                  ref={attachLiveStream}
-                  autoPlay
-                  muted
-                  playsInline
-                  className="h-full w-full -scale-x-100 object-cover"
-                />
-              )}
+                phase === "paused"
+                  ? "block"
+                  : "hidden"
+              }`}
+            />
 
               {(phase === "preview" ||
                 phase === "saving" ||
@@ -618,8 +647,7 @@ export function RecordingStudio() {
                 <span>{saveError}</span>
               </div>
             )}
-          </motion.div>
-        </AnimatePresence>
+        </div>
 
         {/* BOTTOM: Calm Circular Record Control & Navigation */}
         <div className="flex flex-col items-center gap-4 border-t border-[#E9EDF3] pt-4 pb-2">
