@@ -43,6 +43,13 @@ export interface SubmissionRecord {
   completedAt: string | null;
   googleDriveFolderId: string | null;
   googleDriveFolderUrl: string | null;
+  fullVideo?: {
+    driveFileId: string;
+    fileName: string;
+    mimeType: string;
+    fileSize: number;
+    uploadedAt: string;
+  } | null;
   videos: Record<string, VideoRecord>;
 }
 

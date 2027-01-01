@@ -1,7 +1,7 @@
 import type { PublicSubmissionView } from "@/types/submission";
 import { getStoredSessionToken } from "./student-session-client";
 
-const CHUNK_SIZE = 2 * 1024 * 1024; // 2 MB chunks for reliable mobile & Nginx uploads
+const CHUNK_SIZE = 2 * 1024 * 1024; // 2 MB chunks for reliable mobile & Vercel uploads
 const MAX_CHUNK_RETRIES = 3;
 
 export interface UploadVideoOptions {
@@ -9,6 +9,11 @@ export interface UploadVideoOptions {
   blob: Blob;
   mimeType: string;
   onProgress?: (percent: number) => void;
+}
+
+export interface UploadVideoResult {
+  submission: PublicSubmissionView;
+  whatsappUrl?: string | null;
 }
 
 async function sleep(ms: number) {
@@ -20,16 +25,15 @@ export async function uploadVideoToDrive({
   blob,
   mimeType,
   onProgress,
-}: UploadVideoOptions): Promise<PublicSubmissionView> {
+}: UploadVideoOptions): Promise<UploadVideoResult> {
   const token = getStoredSessionToken();
   const baseHeaders: Record<string, string> = {};
   if (token) {
     baseHeaders["x-aifm-session"] = token;
   }
 
-  onProgress?.(2);
+  onProgress?.(5);
 
-  // 1. Initialize Google Drive resumable upload session
   const initRes = await fetch("/api/videos/upload-init", {
     method: "POST",
     headers: {
@@ -53,10 +57,10 @@ export async function uploadVideoToDrive({
     fileName: string;
   };
 
-  // 2. Upload chunks sequentially with retry
   const totalSize = blob.size;
   let offset = 0;
   let finalSubmission: PublicSubmissionView | null = null;
+  let whatsappUrl: string | null | undefined = null;
 
   while (offset < totalSize) {
     const end = Math.min(offset + CHUNK_SIZE, totalSize);
@@ -89,10 +93,12 @@ export async function uploadVideoToDrive({
         const data = (await res.json()) as {
           completed: boolean;
           submission?: PublicSubmissionView;
+          whatsappUrl?: string | null;
         };
 
         if (data.completed && data.submission) {
           finalSubmission = data.submission;
+          whatsappUrl = data.whatsappUrl;
         }
         chunkSuccess = true;
       } catch (err) {
@@ -117,5 +123,5 @@ export async function uploadVideoToDrive({
   }
 
   onProgress?.(100);
-  return finalSubmission;
+  return { submission: finalSubmission, whatsappUrl };
 }

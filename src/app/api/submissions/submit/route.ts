@@ -52,26 +52,26 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Verify all 5 videos are uploaded and actually exist in Google Drive
-    for (let q = 1; q <= 5; q++) {
-      const video = submission.videos[String(q)];
-      if (!video || video.uploadStatus !== "uploaded" || !video.driveFileId) {
+    // Verify either the single combined full video or all 5 individual videos
+    if (submission.fullVideo?.driveFileId) {
+      const verified = await verifyDriveFile(submission.fullVideo.driveFileId);
+      if (!verified) {
         return NextResponse.json(
-          {
-            error: `Question 0${q} has not been uploaded yet. Please complete all 5 recordings before submitting.`,
-          },
+          { error: "Full testimonial video could not be verified. Please retry." },
           { status: 400 }
         );
       }
-
-      const verified = await verifyDriveFile(video.driveFileId);
-      if (!verified) {
-        return NextResponse.json(
-          {
-            error: `Question 0${q} could not be verified in Google Drive. Please re-upload Question 0${q}.`,
-          },
-          { status: 400 }
-        );
+    } else {
+      for (let q = 1; q <= 5; q++) {
+        const video = submission.videos[String(q)];
+        if (!video || video.uploadStatus !== "uploaded" || !video.driveFileId) {
+          return NextResponse.json(
+            {
+              error: `Question 0${q} has not been uploaded yet. Please complete all 5 recordings before submitting.`,
+            },
+            { status: 400 }
+          );
+        }
       }
     }
 

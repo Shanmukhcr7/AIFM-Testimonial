@@ -18,10 +18,10 @@ import {
   signJsonToken,
 } from "@/lib/security";
 import { getSubmissionById } from "@/lib/submission-service";
-import { getExtensionFromMimeType } from "@/lib/utils";
+import { getExtensionFromMimeType, sanitizeForFileName } from "@/lib/utils";
 
 const initSchema = z.object({
-  questionNumber: z.number().int().min(1).max(5),
+  questionNumber: z.number().int().min(0).max(5),
   mimeType: z.string().min(3).max(120),
   fileSize: z.number().int().positive().max(MAX_VIDEO_SIZE_BYTES),
 });
@@ -71,9 +71,17 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const question = TESTIMONIAL_QUESTIONS.find((q) => q.number === questionNumber);
-    if (!question) {
-      return NextResponse.json({ error: "Invalid question number." }, { status: 400 });
+    const ext = getExtensionFromMimeType(baseMime);
+    let fileName: string;
+
+    if (questionNumber === 0) {
+      fileName = `${sanitizeForFileName(submission.studentName)}_${submission.submissionId}_Full_Testimonial.${ext}`;
+    } else {
+      const question = TESTIMONIAL_QUESTIONS.find((q) => q.number === questionNumber);
+      if (!question) {
+        return NextResponse.json({ error: "Invalid question number." }, { status: 400 });
+      }
+      fileName = `${question.driveFileBaseName}.${ext}`;
     }
 
     const { drive } = await getAuthorizedDriveClient();
@@ -89,9 +97,6 @@ export async function POST(req: NextRequest) {
       folderId = folder.folderId;
       folderUrl = folder.folderUrl;
     }
-
-    const ext = getExtensionFromMimeType(baseMime);
-    const fileName = `${question.driveFileBaseName}.${ext}`;
 
     const uploadUri = await initiateDriveResumableUpload({
       folderId,
@@ -109,7 +114,9 @@ export async function POST(req: NextRequest) {
       fileSize,
       uploadUri,
       previousDriveFileId:
-        submission.videos[String(questionNumber)]?.driveFileId ?? null,
+        questionNumber === 0
+          ? submission.fullVideo?.driveFileId ?? null
+          : submission.videos[String(questionNumber)]?.driveFileId ?? null,
       createdAt: now,
     });
 
@@ -120,10 +127,12 @@ export async function POST(req: NextRequest) {
         sub.googleDriveFolderUrl = folderUrl;
         sub.submissionStatus = "uploading";
         sub.updatedAt = now;
-        const vid = sub.videos[String(questionNumber)];
-        if (vid) {
-          vid.uploadStatus = "uploading";
-          vid.updatedAt = now;
+        if (questionNumber > 0) {
+          const vid = sub.videos[String(questionNumber)];
+          if (vid) {
+            vid.uploadStatus = "uploading";
+            vid.updatedAt = now;
+          }
         }
       }
     });

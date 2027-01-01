@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { mutateDb, type UploadSessionMeta } from "@/lib/local-db";
-import { deleteDriveFile, verifyDriveFile } from "@/lib/google-drive";
+import { deleteDriveFile } from "@/lib/google-drive";
 import { getAuthenticatedStudentSession, verifyJsonToken } from "@/lib/security";
 import { toPublicSubmissionView } from "@/lib/submission-service";
+import { buildWhatsAppUrl } from "@/lib/utils";
 
 export async function PUT(req: NextRequest) {
   try {
@@ -60,31 +61,26 @@ export async function PUT(req: NextRequest) {
         const sub = draft.submissions[session.submissionId];
         if (sub) {
           sub.updatedAt = new Date().toISOString();
-          const vid = sub.videos[String(uploadMeta.questionNumber)];
-          if (vid) vid.uploadStatus = "failed";
+          if (uploadMeta.questionNumber > 0) {
+            const vid = sub.videos[String(uploadMeta.questionNumber)];
+            if (vid) vid.uploadStatus = "failed";
+          }
         }
       });
       return NextResponse.json(
-        { error: `Google Drive upload failed (${driveRes.status}): ${errText}` },
+        { error: `Upload failed (${driveRes.status}): ${errText}` },
         { status: 502 }
       );
     }
 
     const driveFile = (await driveRes.json()) as {
       id: string;
+      size?: string;
     };
 
     if (!driveFile.id) {
       return NextResponse.json(
-        { error: "Google Drive did not return a file ID." },
-        { status: 502 }
-      );
-    }
-
-    const verified = await verifyDriveFile(driveFile.id);
-    if (!verified) {
-      return NextResponse.json(
-        { error: "Upload verification failed on Google Drive." },
+        { error: "Storage did not return a file ID." },
         { status: 502 }
       );
     }
@@ -97,18 +93,42 @@ export async function PUT(req: NextRequest) {
     }
 
     const now = new Date().toISOString();
-    const qKey = String(uploadMeta.questionNumber);
+    const verifiedSize = Number(driveFile.size ?? 0) || uploadMeta.fileSize;
 
     const updated = await mutateDb((draft) => {
       const sub = draft.submissions[session.submissionId];
       if (!sub) return null;
 
+      if (uploadMeta.questionNumber === 0) {
+        // Single combined full testimonial video — mark all 5 questions & submission complete
+        sub.fullVideo = {
+          driveFileId: driveFile.id,
+          fileName: uploadMeta.fileName,
+          mimeType: uploadMeta.mimeType,
+          fileSize: verifiedSize,
+          uploadedAt: now,
+        };
+        for (let n = 1; n <= 5; n++) {
+          const vid = sub.videos[String(n)];
+          if (vid) {
+            vid.uploadStatus = "uploaded";
+            vid.uploadedAt = now;
+            vid.updatedAt = now;
+          }
+        }
+        sub.submissionStatus = "completed";
+        sub.completedAt = now;
+        sub.updatedAt = now;
+        return sub;
+      }
+
+      const qKey = String(uploadMeta.questionNumber);
       const vid = sub.videos[qKey];
       if (vid) {
         vid.driveFileId = driveFile.id;
         vid.fileName = uploadMeta.fileName;
         vid.mimeType = uploadMeta.mimeType;
-        vid.fileSize = verified.size || uploadMeta.fileSize;
+        vid.fileSize = verifiedSize;
         vid.uploadStatus = "uploaded";
         vid.uploadedAt = now;
         vid.updatedAt = now;
@@ -130,9 +150,16 @@ export async function PUT(req: NextRequest) {
       return sub;
     });
 
+    const whatsappDest = process.env.WHATSAPP_NUMBER ?? "";
+    const whatsappUrl =
+      updated && updated.submissionStatus === "completed" && whatsappDest
+        ? buildWhatsAppUrl(whatsappDest, updated.studentName, updated.submissionId)
+        : null;
+
     return NextResponse.json({
       completed: true,
       submission: updated ? toPublicSubmissionView(updated) : null,
+      whatsappUrl,
     });
   } catch (err) {
     console.error("PUT /api/videos/upload-chunk error:", err);

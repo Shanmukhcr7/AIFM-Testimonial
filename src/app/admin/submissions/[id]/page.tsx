@@ -213,7 +213,35 @@ function SubmissionDetailContent({ id }: { id: string }) {
         </div>
       </Card>
 
-      {/* Five Video Previews */}
+      {/* Full Combined Video (when submitted as 1 stitched video) */}
+      {submission.fullVideo?.driveFileId && (
+        <Card className="p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <div>
+              <span className="text-[11px] font-semibold tracking-[0.18em] text-[#3B82F6] uppercase">
+                Full Combined Testimonial
+              </span>
+              <p className="mt-0.5 text-sm font-semibold text-white">
+                {submission.fullVideo.fileName}
+              </p>
+            </div>
+            <span className="text-xs text-white/50">
+              {formatBytes(submission.fullVideo.fileSize)}
+            </span>
+          </div>
+          <div className="aspect-video max-h-[460px] overflow-hidden rounded-xl border border-white/10 bg-black">
+            <video
+              src={`/api/admin/videos/${submission.fullVideo.driveFileId}`}
+              controls
+              preload="metadata"
+              playsInline
+              className="h-full w-full object-contain"
+            />
+          </div>
+        </Card>
+      )}
+
+      {/* Five Video Previews (when individual clips are stored) */}
       <div className="grid gap-6 md:grid-cols-2">
         {TESTIMONIAL_QUESTIONS.map((q) => {
           const video = submission.videos[String(q.number)];
