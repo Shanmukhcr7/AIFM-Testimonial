@@ -128,7 +128,7 @@ export function RecordingStudio() {
         const res = await fetchStudentApi("/api/submissions/me");
         if (!res.ok) {
           if (res.status === 401) {
-            router.replace("/start");
+            router.replace("/");
             return;
           }
           throw new Error("Unable to load your studio session.");
@@ -492,7 +492,7 @@ export function RecordingStudio() {
         <p className="mt-2 max-w-md text-sm text-white/65">
           {sessionError || "Please enter your details to begin recording."}
         </p>
-        <Link href="/start" className="mt-6">
+        <Link href="/" className="mt-6">
           <Button>Go to Student Details</Button>
         </Link>
       </div>
@@ -528,7 +528,7 @@ export function RecordingStudio() {
         }
       />
 
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
+      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 px-3 py-4 sm:gap-6 sm:px-6 sm:py-8">
         {/* Progress Header */}
         <QuestionProgress
           currentQuestion={currentQuestionNum}
@@ -548,20 +548,20 @@ export function RecordingStudio() {
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.2 }}
           >
-            <Card className="p-5 sm:p-7">
+            <Card className="p-4 sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold tracking-[0.2em] text-[#8B5CF6] uppercase">
+                <span className="text-[11px] font-semibold tracking-[0.18em] text-[#8B5CF6] uppercase sm:text-xs">
                   {currentQuestion.title}
                 </span>
-                <span className="rounded-full border border-white/10 bg-white/5 px-3 py-0.5 text-[11px] text-white/65">
-                  Recommended: {currentQuestion.recommendedDuration}
+                <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] text-white/65">
+                  {currentQuestion.recommendedDuration}
                 </span>
               </div>
 
-              <h1 className="mt-3 text-lg font-medium leading-snug text-white sm:text-2xl">
+              <h1 className="mt-2.5 text-base font-medium leading-snug text-white sm:mt-3 sm:text-2xl">
                 {currentQuestion.prompt}
               </h1>
-              <p className="mt-2 text-xs leading-relaxed text-white/60 sm:text-sm">
+              <p className="mt-1.5 text-xs leading-relaxed text-white/60 sm:mt-2 sm:text-sm">
                 {currentQuestion.hint}
               </p>
 
@@ -576,7 +576,7 @@ export function RecordingStudio() {
               )}
 
               {/* Camera / Playback Stage */}
-              <div className="relative mt-5 overflow-hidden rounded-2xl border border-white/15 bg-black aspect-[4/3] sm:aspect-video">
+              <div className="relative mt-4 overflow-hidden rounded-2xl border border-white/15 bg-black aspect-[3/4] max-h-[54vh] sm:mt-5 sm:aspect-video sm:max-h-none">
                 {/* Live Camera Feed */}
                 {(phase === "initializing" ||
                   phase === "ready" ||
@@ -707,8 +707,8 @@ export function RecordingStudio() {
                 </div>
               )}
 
-              {/* Controls Bar */}
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+              {/* Controls Bar — sticky on mobile for easy thumb reach */}
+              <div className="sticky bottom-2 z-20 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#0F1222]/95 p-3 backdrop-blur-md sm:static sm:mt-6 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
                 <div className="flex items-center gap-2 text-xs text-white/55">
                   <Mic className="h-3.5 w-3.5 text-[#3B82F6]" />
                   <span>
