@@ -18,7 +18,6 @@ import {
   RotateCcw,
   Sparkles,
   Square,
-  SwitchCamera,
 } from "lucide-react";
 import { Navbar } from "@/components/ui/Navbar";
 import { Button } from "@/components/ui/Button";
@@ -77,9 +76,6 @@ export function RecordingStudio() {
   const [uploadError, setUploadError] = useState<string | null>(null);
 
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
-  const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
-  const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
-  const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
 
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
   const [recordedMimeType, setRecordedMimeType] = useState<string>("video/webm");
@@ -161,80 +157,64 @@ export function RecordingStudio() {
     };
   }, [router, searchParams]);
 
-  const startCamera = useCallback(
-    async (overrideFacing?: "user" | "environment", overrideDeviceId?: string) => {
-      stopStream();
-      setCameraError(null);
+  const startCamera = useCallback(async () => {
+    stopStream();
+    setCameraError(null);
 
-      if (
-        typeof window === "undefined" ||
-        !navigator.mediaDevices ||
-        !navigator.mediaDevices.getUserMedia ||
-        typeof MediaRecorder === "undefined"
-      ) {
-        setPhase("unsupported");
+    if (
+      typeof window === "undefined" ||
+      !navigator.mediaDevices ||
+      !navigator.mediaDevices.getUserMedia ||
+      typeof MediaRecorder === "undefined"
+    ) {
+      setPhase("unsupported");
+      setCameraError(
+        "Your browser does not support camera video recording. Please open this link in Chrome on Android or Safari on iPhone/Desktop."
+      );
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: "user",
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
+
+      streamRef.current = stream;
+      if (liveVideoRef.current) {
+        liveVideoRef.current.srcObject = stream;
+        await liveVideoRef.current.play().catch(() => {});
+      }
+
+      setPhase("ready");
+    } catch (err) {
+      const name = err instanceof DOMException ? err.name : "";
+      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        setPhase("permission_denied");
         setCameraError(
-          "Your browser does not support camera video recording. Please open this link in Chrome on Android or Safari on iPhone/Desktop."
+          "Camera and microphone access was denied. Please allow permissions in your browser settings and tap Retry."
         );
-        return;
+      } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+        setPhase("permission_denied");
+        setCameraError("No camera or microphone was detected on this device.");
+      } else {
+        setPhase("permission_denied");
+        setCameraError(
+          err instanceof Error
+            ? err.message
+            : "Could not access your camera and microphone."
+        );
       }
-
-      try {
-        const targetFacing = overrideFacing ?? facingMode;
-        const videoConstraint: MediaTrackConstraints = overrideDeviceId
-          ? { deviceId: { exact: overrideDeviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
-          : { facingMode: targetFacing, width: { ideal: 1280 }, height: { ideal: 720 } };
-
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: videoConstraint,
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true,
-          },
-        });
-
-        streamRef.current = stream;
-        if (liveVideoRef.current) {
-          liveVideoRef.current.srcObject = stream;
-          await liveVideoRef.current.play().catch(() => {});
-        }
-
-        const devices = await navigator.mediaDevices.enumerateDevices();
-        const cams = devices.filter((d) => d.kind === "videoinput");
-        setVideoDevices(cams);
-
-        const activeVideoTrack = stream.getVideoTracks()[0];
-        if (activeVideoTrack) {
-          const settings = activeVideoTrack.getSettings();
-          if (settings.deviceId) setSelectedDeviceId(settings.deviceId);
-        }
-
-        setPhase("ready");
-      } catch (err) {
-        const name = err instanceof DOMException ? err.name : "";
-        if (name === "NotAllowedError" || name === "PermissionDeniedError") {
-          setPhase("permission_denied");
-          setCameraError(
-            "Camera and microphone access was denied. Please allow permissions in your browser settings and tap Retry."
-          );
-        } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
-          setPhase("permission_denied");
-          setCameraError(
-            "No camera or microphone was detected on this device."
-          );
-        } else {
-          setPhase("permission_denied");
-          setCameraError(
-            err instanceof Error
-              ? err.message
-              : "Could not access your camera and microphone."
-          );
-        }
-      }
-    },
-    [facingMode, stopStream]
-  );
+    }
+  }, [stopStream]);
 
   useEffect(() => {
     if (!submission) return;
@@ -385,18 +365,6 @@ export function RecordingStudio() {
     setUploadError(null);
     setElapsedSeconds(0);
     await startCamera();
-  }
-
-  async function handleSwitchCamera() {
-    if (videoDevices.length > 1 && selectedDeviceId) {
-      const idx = videoDevices.findIndex((d) => d.deviceId === selectedDeviceId);
-      const next = videoDevices[(idx + 1) % videoDevices.length];
-      await startCamera(undefined, next.deviceId);
-    } else {
-      const nextFacing = facingMode === "user" ? "environment" : "user";
-      setFacingMode(nextFacing);
-      await startCamera(nextFacing);
-    }
   }
 
   async function handleSaveAndContinue() {
@@ -609,9 +577,7 @@ export function RecordingStudio() {
                     autoPlay
                     muted
                     playsInline
-                    className={`h-full w-full object-cover ${
-                      facingMode === "user" ? "-scale-x-100" : ""
-                    }`}
+                    className="h-full w-full -scale-x-100 object-cover"
                   />
                 )}
 
@@ -681,18 +647,6 @@ export function RecordingStudio() {
                     {formatDuration(elapsedSeconds)}
                   </div>
                 </div>
-
-                {/* Camera Flip */}
-                {phase === "ready" && (
-                  <button
-                    type="button"
-                    onClick={handleSwitchCamera}
-                    aria-label="Switch camera"
-                    className="absolute right-3 bottom-3 flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/75 text-white backdrop-blur-md transition hover:bg-[#3B82F6]"
-                  >
-                    <SwitchCamera className="h-3.5 w-3.5" />
-                  </button>
-                )}
 
                 {phase === "uploading" && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm">
