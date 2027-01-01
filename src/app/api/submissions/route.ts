@@ -28,10 +28,8 @@ const createSubmissionSchema = z.object({
       (v) => /^\d{6,15}$/.test(v),
       "Please enter a valid WhatsApp number (6–15 digits, without country code)."
     ),
-  consentAccepted: z.literal(true, {
-    error: "You must accept the recording consent to continue.",
-  }),
-  promotionalConsent: z.boolean().default(false),
+  consentAccepted: z.boolean().default(true),
+  promotionalConsent: z.boolean().default(true),
 });
 
 export async function POST(req: NextRequest) {

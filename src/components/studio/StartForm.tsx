@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { AlertCircle, ArrowRight, Check } from "lucide-react";
+import { AlertCircle, ArrowRight } from "lucide-react";
 import { Navbar } from "@/components/ui/Navbar";
 import { Footer } from "@/components/ui/Footer";
 import { CinematicBackground } from "@/components/ui/CinematicBackground";
@@ -18,8 +18,6 @@ export function StartForm() {
   const [studentName, setStudentName] = useState("");
   const [countryCode, setCountryCode] = useState("+91");
   const [whatsappNumber, setWhatsappNumber] = useState("");
-  const [consentAccepted, setConsentAccepted] = useState(false);
-  const [promotionalConsent, setPromotionalConsent] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,13 +33,7 @@ export function StartForm() {
       return;
     }
     if (!/^\d{6,15}$/.test(cleanedPhone)) {
-      setError(
-        "Please enter a valid WhatsApp number (6–15 digits, without country code)."
-      );
-      return;
-    }
-    if (!consentAccepted) {
-      setError("Please accept the recording consent statement to continue.");
+      setError("Please enter a valid WhatsApp number (6–15 digits).");
       return;
     }
 
@@ -54,8 +46,8 @@ export function StartForm() {
           studentName: trimmedName,
           countryCode,
           whatsappNumber: cleanedPhone,
-          consentAccepted,
-          promotionalConsent,
+          consentAccepted: true,
+          promotionalConsent: true,
         }),
       });
 
@@ -76,31 +68,32 @@ export function StartForm() {
   }
 
   return (
-    <div className="relative flex min-h-screen flex-col">
+    <div className="relative flex min-h-dvh flex-col">
       <CinematicBackground />
       <Navbar />
 
-      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-5 py-8 sm:px-6 sm:py-12">
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 py-6 sm:px-6 sm:py-10">
         <ResumeBanner />
+
         <motion.div
-          initial={{ opacity: 0, y: 10 }}
+          initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25 }}
+          transition={{ duration: 0.22 }}
         >
-          <div className="mb-8">
+          <div className="mb-6">
             <h1 className="font-[family-name:var(--font-ropa-sans)] text-3xl font-normal tracking-tight text-[#172033] sm:text-4xl">
               Let&apos;s Get To Know You.
             </h1>
-            <p className="mt-2 text-sm leading-relaxed text-[#64748B] sm:text-base">
+            <p className="mt-1.5 text-sm text-[#64748B]">
               First, tell us a little about yourself before we begin.
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+          <form onSubmit={handleSubmit} className="space-y-5" noValidate>
             {error && (
               <div
                 role="alert"
-                className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-700"
+                className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
                 <span>{error}</span>
@@ -111,7 +104,7 @@ export function StartForm() {
             <div>
               <label
                 htmlFor="studentName"
-                className="mb-2 block text-sm font-medium text-[#172033]"
+                className="mb-1.5 block text-sm font-medium text-[#172033]"
               >
                 Full Name
               </label>
@@ -127,24 +120,24 @@ export function StartForm() {
               />
             </div>
 
-            {/* Country Code & WhatsApp Number */}
+            {/* Country Code & WhatsApp Number on one clean row */}
             <div>
               <label
                 htmlFor="whatsappNumber"
-                className="mb-2 block text-sm font-medium text-[#172033]"
+                className="mb-1.5 block text-sm font-medium text-[#172033]"
               >
                 WhatsApp Number
               </label>
-              <div className="flex flex-col gap-3 sm:flex-row">
+              <div className="flex flex-row gap-2.5">
                 <select
                   aria-label="Country calling code"
                   value={countryCode}
                   onChange={(e) => setCountryCode(e.target.value)}
-                  className="h-12 rounded-xl border border-[#E9EDF3] bg-white px-3.5 text-base text-[#172033] transition focus:border-[#5277E8] focus:outline-none focus:ring-4 focus:ring-[#5277E8]/10 sm:w-44 sm:text-sm"
+                  className="h-12 w-28 shrink-0 rounded-xl border border-[#E9EDF3] bg-white px-2.5 text-base text-[#172033] transition focus:border-[#5277E8] focus:outline-none focus:ring-4 focus:ring-[#5277E8]/10 sm:w-36 sm:text-sm"
                 >
                   {COUNTRY_CODES.map((c) => (
                     <option key={`${c.flag}-${c.code}`} value={c.code}>
-                      {c.code} ({c.country})
+                      {c.code} {c.flag}
                     </option>
                   ))}
                 </select>
@@ -157,57 +150,8 @@ export function StartForm() {
                   placeholder="9876543210"
                   value={whatsappNumber}
                   onChange={(e) => setWhatsappNumber(e.target.value)}
-                  className="h-12 flex-1 rounded-xl border border-[#E9EDF3] bg-white px-4 text-base text-[#172033] placeholder:text-[#94A3B8] transition focus:border-[#5277E8] focus:outline-none focus:ring-4 focus:ring-[#5277E8]/10 sm:text-sm"
+                  className="h-12 min-w-0 flex-1 rounded-xl border border-[#E9EDF3] bg-white px-4 text-base text-[#172033] placeholder:text-[#94A3B8] transition focus:border-[#5277E8] focus:outline-none focus:ring-4 focus:ring-[#5277E8]/10 sm:text-sm"
                 />
-              </div>
-            </div>
-
-            {/* Minimal Consent Section */}
-            <div className="space-y-4 rounded-2xl border border-[#E9EDF3] bg-[#F8FAFC] p-4 sm:p-5">
-              <label className="flex cursor-pointer items-start gap-3">
-                <button
-                  type="button"
-                  role="checkbox"
-                  aria-checked={consentAccepted}
-                  onClick={() => setConsentAccepted((v) => !v)}
-                  className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
-                    consentAccepted
-                      ? "border-[#5277E8] bg-[#5277E8] text-white"
-                      : "border-[#CBD5E1] bg-white text-transparent"
-                  }`}
-                >
-                  <Check className="h-3.5 w-3.5" />
-                </button>
-                <span className="text-xs leading-relaxed text-[#172033]">
-                  I agree to record and submit my testimonial videos to AIFM. I
-                  understand that my recordings will be stored securely and may be
-                  used for AIFM promotional and educational purposes, subject to the
-                  permissions I provide.
-                </span>
-              </label>
-
-              <div className="border-t border-[#E9EDF3] pt-3.5">
-                <label className="flex cursor-pointer items-start gap-3">
-                  <button
-                    type="button"
-                    role="checkbox"
-                    aria-checked={promotionalConsent}
-                    onClick={() => setPromotionalConsent((v) => !v)}
-                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
-                      promotionalConsent
-                        ? "border-[#5277E8] bg-[#5277E8] text-white"
-                        : "border-[#CBD5E1] bg-white text-transparent"
-                    }`}
-                  >
-                    <Check className="h-3.5 w-3.5" />
-                  </button>
-                  <span className="text-xs leading-relaxed text-[#64748B]">
-                    <strong className="font-medium text-[#172033]">
-                      Optional promotional permission:
-                    </strong>{" "}
-                    Allow AIFM to feature my testimonial on official AIFM channels.
-                  </span>
-                </label>
               </div>
             </div>
 
@@ -222,11 +166,11 @@ export function StartForm() {
             </Button>
 
             <p className="text-center text-xs text-[#94A3B8]">
-              By continuing, you agree to our{" "}
+              By continuing, you agree to share your testimonial with AIFM (
               <Link href="/privacy" className="text-[#5277E8] hover:underline">
-                Privacy Policy
+                Privacy
               </Link>
-              .
+              ).
             </p>
           </form>
         </motion.div>
