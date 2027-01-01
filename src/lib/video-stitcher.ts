@@ -49,49 +49,79 @@ export async function stitchVideosIntoOne(
     .toLowerCase()
     .split(";")[0]
     .trim();
-  const ext = getExtensionFromMimeType(baseMime);
-  const outMime = ext === "mp4" ? "video/mp4" : "video/webm";
-  const outputName = `full_testimonial.${ext}`;
+  const inExt = getExtensionFromMimeType(baseMime);
+  const outputName = "full_testimonial.mp4";
 
-  const listLines: string[] = [];
   const writtenFiles: string[] = [];
+  const inputArgs: string[] = [];
 
   try {
     for (let i = 0; i < blobs.length; i++) {
-      const fileName = `clip_${i + 1}.${ext}`;
+      const clipMime = (blobs[i].type || baseMime).toLowerCase().split(";")[0].trim();
+      const clipExt = getExtensionFromMimeType(clipMime) || inExt;
+      const fileName = `clip_${i + 1}.${clipExt}`;
       const buf = new Uint8Array(await blobs[i].arrayBuffer());
       await ffmpeg.writeFile(fileName, buf);
       writtenFiles.push(fileName);
-      listLines.push(`file '${fileName}'`);
+      inputArgs.push("-i", fileName);
     }
 
-    await ffmpeg.writeFile("concat_list.txt", listLines.join("\n"));
-    writtenFiles.push("concat_list.txt");
+    const n = blobs.length;
+    const scaleFilters = blobs
+      .map(
+        (_, i) =>
+          `[${i}:v]scale=854:480:force_original_aspect_ratio=decrease,pad=854:480:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24[v${i}]`
+      )
+      .join(";");
 
-    // Fast stream copy (no re-encoding — finishes in < 1 second)
+    const avStreams = blobs.map((_, i) => `[v${i}][${i}:a]`).join("");
+    const filterComplexAV = `${scaleFilters};${avStreams}concat=n=${n}:v=1:a=1[v][a]`;
+
     let exitCode = await ffmpeg.exec([
-      "-f",
-      "concat",
-      "-safe",
-      "0",
-      "-i",
-      "concat_list.txt",
-      "-c",
-      "copy",
+      ...inputArgs,
+      "-filter_complex",
+      filterComplexAV,
+      "-map",
+      "[v]",
+      "-map",
+      "[a]",
+      "-c:v",
+      "libx264",
+      "-preset",
+      "ultrafast",
+      "-crf",
+      "26",
+      "-pix_fmt",
+      "yuv420p",
+      "-c:a",
+      "aac",
+      "-ar",
+      "44100",
+      "-movflags",
+      "+faststart",
       outputName,
     ]);
 
+    // Fallback if any clip has no audio stream
     if (exitCode !== 0) {
-      // Fallback: re-encode if clips had differing parameters
+      const vStreams = blobs.map((_, i) => `[v${i}]`).join("");
+      const filterComplexV = `${scaleFilters};${vStreams}concat=n=${n}:v=1:a=0[v]`;
       exitCode = await ffmpeg.exec([
-        "-f",
-        "concat",
-        "-safe",
-        "0",
-        "-i",
-        "concat_list.txt",
+        ...inputArgs,
+        "-filter_complex",
+        filterComplexV,
+        "-map",
+        "[v]",
+        "-c:v",
+        "libx264",
         "-preset",
         "ultrafast",
+        "-crf",
+        "26",
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "+faststart",
         outputName,
       ]);
     }
@@ -107,12 +137,12 @@ export async function stitchVideosIntoOne(
       data instanceof Uint8Array
         ? new Uint8Array(data)
         : new TextEncoder().encode(String(data));
-    const combinedBlob = new Blob([uint8.buffer], { type: outMime });
+    const combinedBlob = new Blob([uint8.buffer], { type: "video/mp4" });
     if (combinedBlob.size === 0) {
       throw new Error("Combined video is empty.");
     }
 
-    return { blob: combinedBlob, mimeType: outMime };
+    return { blob: combinedBlob, mimeType: "video/mp4" };
   } finally {
     for (const f of writtenFiles) {
       await ffmpeg.deleteFile(f).catch(() => {});
