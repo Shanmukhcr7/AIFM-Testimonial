@@ -25,8 +25,7 @@ export function ResumeBanner() {
 
   if (!session) return null;
 
-  const targetHref =
-    session.submissionStatus === "ready_for_review" ? "/review" : "/record";
+  const targetHref = "/record";
 
   return (
     <div className="mx-auto mb-8 flex max-w-xl flex-col items-center justify-between gap-3 rounded-2xl border border-[#E9EDF3] bg-[#F5F7FB] px-4 py-3 text-sm sm:flex-row">

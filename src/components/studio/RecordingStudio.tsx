@@ -15,6 +15,7 @@ import {
   Play,
   RefreshCw,
   RotateCcw,
+  Send,
   Square,
 } from "lucide-react";
 import { Navbar } from "@/components/ui/Navbar";
@@ -22,12 +23,14 @@ import { Button } from "@/components/ui/Button";
 import { QuestionProgress } from "./QuestionProgress";
 import { TESTIMONIAL_QUESTIONS } from "@/lib/constants";
 import {
+  clearSubmissionRecordings,
   deleteLocalRecording,
   getLocalRecording,
   saveLocalRecording,
 } from "@/lib/indexeddb";
 import { fetchStudentApi } from "@/lib/student-session-client";
-import { preloadFFmpeg } from "@/lib/video-stitcher";
+import { preloadFFmpeg, stitchVideosIntoOne } from "@/lib/video-stitcher";
+import { uploadVideoToDrive } from "@/lib/video-uploader";
 import { formatDuration } from "@/lib/utils";
 import type { PublicSubmissionView } from "@/types/submission";
 
@@ -39,7 +42,7 @@ type RecorderPhase =
   | "recording"
   | "paused"
   | "preview"
-  | "saving"
+  | "submitting"
   | "save_error";
 
 function detectSupportedMimeType(): string {
@@ -73,6 +76,8 @@ export function RecordingStudio() {
   const [phase, setPhase] = useState<RecorderPhase>("initializing");
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [submitText, setSubmitText] = useState<string>("");
+  const [submitPercent, setSubmitPercent] = useState<number>(0);
 
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
@@ -141,7 +146,6 @@ export function RecordingStudio() {
           return;
         }
 
-        // Restore local recorded state from IndexedDB
         let firstUnrecorded = 1;
         for (let q = 1; q <= 5; q++) {
           const rec = await getLocalRecording(sub.submissionId, q).catch(() => null);
@@ -178,7 +182,6 @@ export function RecordingStudio() {
   }, [router, searchParams]);
 
   const startCamera = useCallback(async () => {
-    // Reuse existing active stream if all tracks are still live
     if (
       streamRef.current &&
       streamRef.current.getTracks().some((t) => t.readyState === "live")
@@ -290,7 +293,6 @@ export function RecordingStudio() {
     };
   }, [submissionId, currentQuestionNum, startCamera, stopTimer, revokePreviewUrl]);
 
-  // Always ensure live <video> has the active stream attached whenever phase returns to ready/recording
   useEffect(() => {
     if (
       (phase === "ready" || phase === "recording" || phase === "paused") &&
@@ -437,26 +439,65 @@ export function RecordingStudio() {
         return { ...prev, videos: nextVideos };
       });
 
-      revokePreviewUrl();
-      setRecordedBlob(null);
-
       if (currentQuestionNum < 5) {
+        revokePreviewUrl();
+        setRecordedBlob(null);
         setCurrentQuestionNum((q) => q + 1);
-      } else {
-        router.push("/review");
+        return;
       }
+
+      // Question 5 completed -> directly combine all 5 videos and submit!
+      setPhase("submitting");
+      setSubmitText("Combining your five recordings...");
+      setSubmitPercent(15);
+
+      const blobs: Blob[] = [];
+      for (let q = 1; q <= 5; q++) {
+        if (q === 5) {
+          blobs.push(recordedBlob);
+        } else {
+          const rec = await getLocalRecording(submission.submissionId, q);
+          if (!rec || !rec.blob) {
+            throw new Error(`Question 0${q} recording is missing. Please record Question 0${q}.`);
+          }
+          blobs.push(rec.blob);
+        }
+      }
+
+      const stitched = await stitchVideosIntoOne(blobs, recordedMimeType);
+
+      setSubmitText("Saving your complete story...");
+      setSubmitPercent(35);
+
+      const result = await uploadVideoToDrive({
+        questionNumber: 0,
+        blob: stitched.blob,
+        mimeType: stitched.mimeType,
+        onProgress: (p) => {
+          setSubmitPercent(Math.min(100, 35 + Math.round(p * 0.65)));
+        },
+      });
+
+      stopStream();
+      await clearSubmissionRecordings(submission.submissionId);
+
+      if (result.whatsappUrl && typeof window !== "undefined") {
+        window.sessionStorage.setItem("aifm_whatsapp_url", result.whatsappUrl);
+      }
+
+      router.push("/complete");
     } catch (err) {
       setPhase("save_error");
       setSaveError(
         err instanceof Error
           ? err.message
-          : "Could not save your recording locally. Please retry."
+          : "Could not submit your testimonial. Please retry."
       );
     }
   }
 
   function handleSelectQuestion(qNum: number) {
-    if (phase === "recording" || phase === "paused" || phase === "saving") {
+    if (phase === "recording" || phase === "paused" || phase === "submitting") {
       return;
     }
     setCurrentQuestionNum(qNum);
@@ -464,7 +505,7 @@ export function RecordingStudio() {
 
   if (loadingSession) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-white text-[#172033]">
+      <div className="flex h-dvh flex-col items-center justify-center bg-white text-[#172033]">
         <Loader2 className="h-7 w-7 animate-spin text-[#5277E8]" />
         <p className="mt-3 text-sm text-[#64748B]">Preparing your studio...</p>
       </div>
@@ -473,7 +514,7 @@ export function RecordingStudio() {
 
   if (sessionError || !submission) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-white px-4 text-center text-[#172033]">
+      <div className="flex h-dvh flex-col items-center justify-center bg-white px-4 text-center text-[#172033]">
         <AlertTriangle className="h-9 w-9 text-amber-500" />
         <h1 className="mt-4 text-lg font-semibold">Session Unavailable</h1>
         <p className="mt-2 max-w-md text-sm text-[#64748B]">
@@ -486,11 +527,6 @@ export function RecordingStudio() {
     );
   }
 
-  const allFiveReady = [1, 2, 3, 4, 5].every((n) => {
-    const st = submission.videos[String(n)]?.uploadStatus;
-    return st === "recorded" || st === "uploaded";
-  });
-
   const statusLabel =
     phase === "recording"
       ? "Recording"
@@ -498,69 +534,56 @@ export function RecordingStudio() {
         ? "Paused"
         : phase === "preview"
           ? "Recorded"
-          : phase === "saving"
-            ? "Saving..."
-            : "Not recorded";
+          : phase === "submitting"
+            ? "Submitting..."
+            : "Ready";
 
   return (
-    <div className="flex min-h-dvh flex-col bg-white text-[#172033]">
+    <div className="flex h-dvh flex-col overflow-hidden bg-white text-[#172033]">
       <Navbar
         rightSlot={
-          <div className="flex items-center gap-3 text-xs font-medium">
-            <Link
-              href="/"
-              className="text-[#64748B] transition-colors hover:text-[#172033]"
-            >
-              Save &amp; Exit
-            </Link>
-            {allFiveReady && (
-              <Link
-                href="/review"
-                className="inline-flex items-center gap-1 rounded-lg bg-[#5277E8] px-3 py-1.5 text-white transition hover:bg-[#4366D6]"
-              >
-                Review
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            )}
-          </div>
+          <Link
+            href="/"
+            className="text-xs font-medium text-[#64748B] transition-colors hover:text-[#172033]"
+          >
+            Save &amp; Exit
+          </Link>
         }
       />
 
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-between gap-4 px-4 py-4 sm:gap-6 sm:px-6 sm:py-8">
-        {/* TOP: Progress */}
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-between overflow-hidden px-4 py-3 sm:px-6 sm:py-5">
+        {/* TOP: Compact Progress */}
         <QuestionProgress
           currentQuestion={currentQuestionNum}
           videos={submission.videos}
           onSelectQuestion={handleSelectQuestion}
-          disabled={phase === "recording" || phase === "paused" || phase === "saving"}
+          disabled={
+            phase === "recording" || phase === "paused" || phase === "submitting"
+          }
         />
 
-        {/* CENTRE: Question & Camera Preview */}
-        <div className="flex flex-1 flex-col justify-center gap-5">
-          {/* Clean Editorial Question (animates smoothly without unmounting camera) */}
+        {/* CENTRE: Short Question + Compact Camera (Zero Scroll) */}
+        <div className="flex min-h-0 flex-1 flex-col justify-center gap-3 py-2">
           <AnimatePresence mode="wait">
             <motion.div
               key={currentQuestion.number}
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.16 }}
-              className="space-y-1.5 text-center sm:space-y-2"
+              transition={{ duration: 0.15 }}
+              className="space-y-1 text-center"
             >
-              <p className="text-xs font-medium tracking-[0.14em] text-[#5277E8] uppercase">
-                {currentQuestion.title}
+              <p className="text-[11px] font-medium tracking-[0.14em] text-[#5277E8] uppercase">
+                {currentQuestion.title} · {currentQuestion.recommendedDuration}
               </p>
-              <h1 className="mx-auto max-w-2xl text-lg font-medium leading-snug text-[#172033] sm:text-2xl">
+              <h1 className="mx-auto max-w-xl text-base font-medium leading-snug text-[#172033] sm:text-xl">
                 &ldquo;{currentQuestion.prompt}&rdquo;
               </h1>
-              <p className="mx-auto max-w-xl text-xs text-[#64748B] sm:text-sm">
-                {currentQuestion.hint} · Recommended {currentQuestion.recommendedDuration}
-              </p>
             </motion.div>
           </AnimatePresence>
 
-          {/* Compact 16:9 Rounded Camera Preview (stays mounted across questions) */}
-          <div className="relative mx-auto w-full max-w-[320px] sm:max-w-[400px] overflow-hidden rounded-2xl border border-[#E9EDF3] bg-[#F8FAFC] shadow-[0_4px_20px_rgba(23,32,51,0.06)] aspect-video">
+          {/* Compact 16:9 Camera Box */}
+          <div className="relative mx-auto w-full max-w-[300px] sm:max-w-[380px] overflow-hidden rounded-2xl border border-[#E9EDF3] bg-[#F8FAFC] shadow-[0_4px_20px_rgba(23,32,51,0.06)] aspect-video">
             <video
               ref={attachLiveStream}
               autoPlay
@@ -576,92 +599,101 @@ export function RecordingStudio() {
               }`}
             />
 
-              {(phase === "preview" ||
-                phase === "saving" ||
-                phase === "save_error") &&
-                recordedPreviewUrl && (
-                  <video
-                    ref={playbackVideoRef}
-                    src={recordedPreviewUrl}
-                    controls={phase !== "saving"}
-                    playsInline
-                    className="h-full w-full object-contain bg-black"
-                  />
+            {(phase === "preview" ||
+              phase === "submitting" ||
+              phase === "save_error") &&
+              recordedPreviewUrl && (
+                <video
+                  ref={playbackVideoRef}
+                  src={recordedPreviewUrl}
+                  controls={phase !== "submitting"}
+                  playsInline
+                  className="h-full w-full object-contain bg-black"
+                />
+              )}
+
+            {(phase === "permission_denied" || phase === "unsupported") && (
+              <div className="flex h-full w-full flex-col items-center justify-center p-4 text-center">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#EAF0FF] text-[#5277E8]">
+                  <Camera className="h-5 w-5" />
+                </div>
+                <p className="mt-2 max-w-xs text-xs leading-relaxed text-[#64748B]">
+                  {cameraError}
+                </p>
+                {phase === "permission_denied" && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="mt-3"
+                    onClick={() => startCamera()}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Retry Camera
+                  </Button>
                 )}
-
-              {(phase === "permission_denied" || phase === "unsupported") && (
-                <div className="flex h-full w-full flex-col items-center justify-center p-6 text-center">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#EAF0FF] text-[#5277E8]">
-                    <Camera className="h-5 w-5" />
-                  </div>
-                  <p className="mt-3 max-w-sm text-xs leading-relaxed text-[#64748B] sm:text-sm">
-                    {cameraError}
-                  </p>
-                  {phase === "permission_denied" && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      className="mt-4"
-                      onClick={() => startCamera()}
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" />
-                      Retry Camera
-                    </Button>
-                  )}
-                </div>
-              )}
-
-              {/* Subtle Status & Timer Overlay */}
-              <div className="pointer-events-none absolute top-3 right-3 left-3 flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-xs font-medium text-[#172033] shadow-sm backdrop-blur-sm">
-                  {phase === "recording" && (
-                    <span className="h-2 w-2 rounded-full bg-red-500 animate-pulse" />
-                  )}
-                  {phase === "preview" && (
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#16A36A]" />
-                  )}
-                  {statusLabel}
-                </span>
-
-                <span className="rounded-full bg-white/90 px-3 py-1 font-mono text-xs font-medium text-[#172033] shadow-sm backdrop-blur-sm">
-                  {formatDuration(elapsedSeconds)}
-                </span>
-              </div>
-
-              {phase === "saving" && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/85 backdrop-blur-sm">
-                  <Loader2 className="h-7 w-7 animate-spin text-[#5277E8]" />
-                  <p className="mt-2 text-xs font-medium text-[#172033]">
-                    Saving Question 0{currentQuestionNum}...
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {saveError && (
-              <div
-                role="alert"
-                className="mx-auto flex w-full max-w-xl items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700"
-              >
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
-                <span>{saveError}</span>
               </div>
             )}
+
+            {/* Status & Timer */}
+            <div className="pointer-events-none absolute top-2.5 right-2.5 left-2.5 flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-medium text-[#172033] shadow-xs backdrop-blur-xs">
+                {phase === "recording" && (
+                  <span className="h-2 w-2 rounded-full bg-red-500 animate-pulse" />
+                )}
+                {phase === "preview" && (
+                  <CheckCircle2 className="h-3 w-3 text-[#16A36A]" />
+                )}
+                {statusLabel}
+              </span>
+
+              <span className="rounded-full bg-white/90 px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#172033] shadow-xs backdrop-blur-xs">
+                {formatDuration(elapsedSeconds)}
+              </span>
+            </div>
+
+            {phase === "submitting" && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/92 px-6 text-center backdrop-blur-xs">
+                <Loader2 className="h-7 w-7 animate-spin text-[#5277E8]" />
+                <p className="mt-2.5 text-xs font-medium text-[#172033]">
+                  {submitText}
+                </p>
+                <div className="mt-3 h-1.5 w-full max-w-[200px] overflow-hidden rounded-full bg-[#E9EDF3]">
+                  <div
+                    className="h-full rounded-full bg-[#5277E8] transition-all duration-300"
+                    style={{ width: `${submitPercent}%` }}
+                  />
+                </div>
+                <p className="mt-1.5 font-mono text-[11px] text-[#64748B]">
+                  {submitPercent}%
+                </p>
+              </div>
+            )}
+          </div>
+
+          {saveError && (
+            <div
+              role="alert"
+              className="mx-auto flex w-full max-w-md items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs text-red-700"
+            >
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-500" />
+              <span>{saveError}</span>
+            </div>
+          )}
         </div>
 
-        {/* BOTTOM: Calm Circular Record Control & Navigation */}
-        <div className="flex flex-col items-center gap-4 border-t border-[#E9EDF3] pt-4 pb-2">
+        {/* BOTTOM: Controls Always Visible Without Scrolling */}
+        <div className="flex flex-col items-center gap-2.5 border-t border-[#E9EDF3] pt-3 pb-1">
           {phase === "ready" && (
-            <div className="flex flex-col items-center gap-2">
+            <div className="flex flex-col items-center gap-1.5">
               <button
                 type="button"
                 onClick={handleStartRecording}
                 aria-label="Start Recording"
-                className="group flex h-16 w-16 items-center justify-center rounded-full border-4 border-[#EAF0FF] bg-[#5277E8] text-white shadow-md transition-all duration-200 hover:bg-[#4366D6] hover:scale-[1.03] active:scale-[0.98] cursor-pointer"
+                className="group flex h-14 w-14 items-center justify-center rounded-full border-4 border-[#EAF0FF] bg-[#5277E8] text-white shadow-sm transition-all duration-200 hover:bg-[#4366D6] hover:scale-[1.03] active:scale-[0.98] cursor-pointer"
               >
-                <span className="h-5 w-5 rounded-full bg-white transition-transform group-hover:scale-95" />
+                <span className="h-4.5 w-4.5 rounded-full bg-white transition-transform group-hover:scale-95" />
               </button>
-              <span className="text-xs font-medium tracking-wide text-[#64748B]">
+              <span className="text-[11px] font-medium tracking-wide text-[#64748B]">
                 START RECORDING
               </span>
             </div>
@@ -670,12 +702,12 @@ export function RecordingStudio() {
           {phase === "recording" && (
             <div className="flex items-center gap-3">
               {canPause && (
-                <Button variant="outline" size="lg" onClick={handlePauseRecording}>
+                <Button variant="outline" size="md" onClick={handlePauseRecording}>
                   <Pause className="h-4 w-4" />
                   PAUSE
                 </Button>
               )}
-              <Button variant="danger" size="lg" onClick={handleStopRecording}>
+              <Button variant="danger" size="md" onClick={handleStopRecording}>
                 <Square className="h-4 w-4 fill-current" />
                 STOP RECORDING
               </Button>
@@ -684,11 +716,11 @@ export function RecordingStudio() {
 
           {phase === "paused" && (
             <div className="flex items-center gap-3">
-              <Button variant="outline" size="lg" onClick={handleResumeRecording}>
+              <Button variant="outline" size="md" onClick={handleResumeRecording}>
                 <Play className="h-4 w-4" />
                 RESUME
               </Button>
-              <Button variant="danger" size="lg" onClick={handleStopRecording}>
+              <Button variant="danger" size="md" onClick={handleStopRecording}>
                 <Square className="h-4 w-4 fill-current" />
                 STOP RECORDING
               </Button>
@@ -696,10 +728,10 @@ export function RecordingStudio() {
           )}
 
           {(phase === "preview" || phase === "save_error") && (
-            <div className="flex w-full max-w-md items-center gap-3">
+            <div className="flex w-full max-w-md items-center gap-2.5">
               <Button
                 variant="outline"
-                size="lg"
+                size="md"
                 onClick={handleRetake}
                 className="flex-1"
               >
@@ -707,35 +739,41 @@ export function RecordingStudio() {
                 RETAKE
               </Button>
               <Button
-                size="lg"
+                size="md"
                 onClick={handleSaveAndContinue}
                 className="flex-[1.5]"
               >
-                {currentQuestionNum === 5 ? "REVIEW RECORDINGS" : "SAVE AND CONTINUE"}
-                <ArrowRight className="h-4 w-4" />
+                {currentQuestionNum === 5 ? (
+                  <>
+                    <Send className="h-4 w-4" />
+                    SUBMIT STORY
+                  </>
+                ) : (
+                  <>
+                    SAVE &amp; NEXT
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
               </Button>
             </div>
           )}
 
-          {/* Previous / Next Question Link */}
-          <div className="flex w-full items-center justify-between text-xs text-[#64748B]">
+          <div className="flex w-full items-center justify-between text-[11px] text-[#64748B]">
             <button
               type="button"
               disabled={
                 currentQuestionNum === 1 ||
                 phase === "recording" ||
                 phase === "paused" ||
-                phase === "saving"
+                phase === "submitting"
               }
               onClick={() => handleSelectQuestion(currentQuestionNum - 1)}
               className="inline-flex items-center gap-1 transition hover:text-[#172033] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Previous Question
+              <ArrowLeft className="h-3 w-3" />
+              Previous
             </button>
-            <span className="text-[#94A3B8]">
-              {submission.submissionId}
-            </span>
+            <span className="text-[#94A3B8]">{submission.submissionId}</span>
           </div>
         </div>
       </main>
