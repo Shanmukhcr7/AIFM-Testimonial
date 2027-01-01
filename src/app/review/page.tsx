@@ -52,7 +52,7 @@ export default function ReviewPage() {
         const res = await fetchStudentApi("/api/submissions/me");
         if (!res.ok) {
           if (res.status === 401) {
-            router.replace("/start");
+            router.replace("/");
             return;
           }
           throw new Error("Unable to load your recordings.");
@@ -167,7 +167,7 @@ export default function ReviewPage() {
         <p className="mt-3 text-sm text-[#64748B]">
           {error || "No active submission found."}
         </p>
-        <Link href="/start" className="mt-5">
+        <Link href="/" className="mt-5">
           <Button>Start New Testimonial</Button>
         </Link>
       </div>
@@ -251,7 +251,7 @@ export default function ReviewPage() {
                   )}
                 </div>
 
-                <div className="relative aspect-video overflow-hidden rounded-xl border border-[#E9EDF3] bg-[#F8FAFC]">
+                <div className="relative mx-auto w-full max-w-[260px] aspect-video overflow-hidden rounded-xl border border-[#E9EDF3] bg-[#F8FAFC] sm:max-w-none">
                   {hasVideo ? (
                     <video
                       src={localUrl}

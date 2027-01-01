@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { mutateDb } from "@/lib/local-db";
 import {
   ALLOWED_VIDEO_MIME_PREFIXES,
   MAX_VIDEO_SIZE_BYTES,
@@ -17,7 +16,6 @@ import {
   getClientIp,
   signJsonToken,
 } from "@/lib/security";
-import { getSubmissionById } from "@/lib/submission-service";
 import { getExtensionFromMimeType, sanitizeForFileName } from "@/lib/utils";
 
 const initSchema = z.object({
@@ -60,22 +58,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const submission = await getSubmissionById(session.submissionId);
-    if (!submission) {
-      return NextResponse.json({ error: "Submission not found." }, { status: 404 });
-    }
-    if (submission.submissionStatus === "completed") {
-      return NextResponse.json(
-        { error: "This testimonial has already been submitted." },
-        { status: 409 }
-      );
-    }
-
+    const studentName = session.studentName ?? "Student";
     const ext = getExtensionFromMimeType(baseMime);
     let fileName: string;
 
     if (questionNumber === 0) {
-      fileName = `${sanitizeForFileName(submission.studentName)}_${submission.submissionId}_Full_Testimonial.${ext}`;
+      fileName = `${sanitizeForFileName(studentName)}_${session.submissionId}_Full_Testimonial.${ext}`;
     } else {
       const question = TESTIMONIAL_QUESTIONS.find((q) => q.number === questionNumber);
       if (!question) {
@@ -85,56 +73,24 @@ export async function POST(req: NextRequest) {
     }
 
     const { drive } = await getAuthorizedDriveClient();
-    let folderId = submission.googleDriveFolderId;
-    let folderUrl = submission.googleDriveFolderUrl;
-
-    if (!folderId) {
-      const folder = await ensureStudentFolder(
-        drive,
-        submission.studentName,
-        submission.submissionId
-      );
-      folderId = folder.folderId;
-      folderUrl = folder.folderUrl;
-    }
+    const folder = await ensureStudentFolder(drive, studentName, session.submissionId);
 
     const uploadUri = await initiateDriveResumableUpload({
-      folderId,
+      folderId: folder.folderId,
       fileName,
       mimeType: baseMime,
       fileSize,
     });
 
-    const now = new Date().toISOString();
     const uploadSessionId = signJsonToken({
-      submissionId: submission.submissionId,
+      submissionId: session.submissionId,
       questionNumber,
       fileName,
       mimeType: baseMime,
       fileSize,
       uploadUri,
-      previousDriveFileId:
-        questionNumber === 0
-          ? submission.fullVideo?.driveFileId ?? null
-          : submission.videos[String(questionNumber)]?.driveFileId ?? null,
-      createdAt: now,
-    });
-
-    await mutateDb((db) => {
-      const sub = db.submissions[submission.submissionId];
-      if (sub) {
-        sub.googleDriveFolderId = folderId;
-        sub.googleDriveFolderUrl = folderUrl;
-        sub.submissionStatus = "uploading";
-        sub.updatedAt = now;
-        if (questionNumber > 0) {
-          const vid = sub.videos[String(questionNumber)];
-          if (vid) {
-            vid.uploadStatus = "uploading";
-            vid.updatedAt = now;
-          }
-        }
-      }
+      previousDriveFileId: null,
+      createdAt: new Date().toISOString(),
     });
 
     return NextResponse.json({

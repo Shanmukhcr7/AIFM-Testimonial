@@ -4,11 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { AlertCircle, ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { AlertCircle, ArrowRight, Check } from "lucide-react";
 import { Navbar } from "@/components/ui/Navbar";
 import { Footer } from "@/components/ui/Footer";
 import { CinematicBackground } from "@/components/ui/CinematicBackground";
 import { Button } from "@/components/ui/Button";
+import { ResumeBanner } from "@/components/studio/ResumeBanner";
 import { COUNTRY_CODES } from "@/lib/constants";
 import { saveStudentSession } from "@/lib/student-session-client";
 
@@ -77,19 +78,10 @@ export function StartForm() {
   return (
     <div className="relative flex min-h-screen flex-col">
       <CinematicBackground />
-      <Navbar
-        rightSlot={
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#64748B] transition-colors hover:text-[#172033]"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back
-          </Link>
-        }
-      />
+      <Navbar />
 
-      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-5 py-12 sm:px-6 sm:py-16">
+      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-5 py-8 sm:px-6 sm:py-12">
+        <ResumeBanner />
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}

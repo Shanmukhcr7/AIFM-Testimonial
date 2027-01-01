@@ -37,17 +37,6 @@ export default function CompletePage() {
           const data = await res.json();
           if (active && data.submission) {
             setSubmission(data.submission);
-            if (data.submission.submissionStatus === "completed") {
-              const waRes = await fetchStudentApi("/api/submissions/submit", {
-                method: "POST",
-              });
-              if (waRes.ok) {
-                const waData = await waRes.json();
-                if (active && waData.whatsappUrl) {
-                  setWhatsappUrl(waData.whatsappUrl);
-                }
-              }
-            }
           }
         }
       } finally {

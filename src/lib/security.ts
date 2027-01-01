@@ -5,50 +5,22 @@ import type { NextRequest } from "next/server";
 export const STUDENT_COOKIE_NAME = "aifm_student_session";
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
+export interface StudentSessionData {
+  submissionId: string;
+  studentName?: string;
+  countryCode?: string;
+  whatsappNumber?: string;
+  consentAccepted?: boolean;
+  promotionalConsent?: boolean;
+  exp: number;
+}
+
 function getSessionSecret(): string {
   const secret = process.env.SESSION_SECRET;
   if (secret && !secret.includes("replace_with")) {
     return secret;
   }
   return "aifm-default-session-secret-configure-in-env";
-}
-
-export function createStudentSessionToken(submissionId: string): string {
-  const exp = Date.now() + SESSION_TTL_MS;
-  const nonce = crypto.randomBytes(16).toString("hex");
-  const payload = `${submissionId}.${exp}.${nonce}`;
-  const sig = crypto
-    .createHmac("sha256", getSessionSecret())
-    .update(payload)
-    .digest("hex");
-  return `${payload}.${sig}`;
-}
-
-export function verifyStudentSessionToken(
-  token: string | undefined | null
-): { submissionId: string } | null {
-  if (!token) return null;
-  const parts = token.split(".");
-  if (parts.length !== 4) return null;
-
-  const [submissionId, expStr, nonce, sig] = parts;
-  const exp = Number(expStr);
-  if (!submissionId || !Number.isFinite(exp) || Date.now() > exp || !nonce || !sig) {
-    return null;
-  }
-
-  const payload = `${submissionId}.${expStr}.${nonce}`;
-  const expectedSig = crypto
-    .createHmac("sha256", getSessionSecret())
-    .update(payload)
-    .digest("hex");
-
-  const sigBuf = Buffer.from(sig, "utf8");
-  const expectedBuf = Buffer.from(expectedSig, "utf8");
-  if (sigBuf.length !== expectedBuf.length) return null;
-  if (!crypto.timingSafeEqual(sigBuf, expectedBuf)) return null;
-
-  return { submissionId };
 }
 
 export function signJsonToken(data: unknown): string {
@@ -84,9 +56,32 @@ export function verifyJsonToken<T>(token: string | null | undefined): T | null {
   }
 }
 
+export function createStudentSessionToken(
+  submissionId: string,
+  info?: Omit<StudentSessionData, "submissionId" | "exp">
+): string {
+  const data: StudentSessionData = {
+    submissionId,
+    ...info,
+    exp: Date.now() + SESSION_TTL_MS,
+  };
+  return signJsonToken(data);
+}
+
+export function verifyStudentSessionToken(
+  token: string | undefined | null
+): StudentSessionData | null {
+  if (!token) return null;
+  const data = verifyJsonToken<StudentSessionData>(token);
+  if (!data || !data.submissionId || !data.exp || Date.now() > data.exp) {
+    return null;
+  }
+  return data;
+}
+
 export async function getAuthenticatedStudentSession(
   req?: NextRequest
-): Promise<{ submissionId: string } | null> {
+): Promise<StudentSessionData | null> {
   const headerToken = req?.headers.get("x-aifm-session");
   if (headerToken) {
     const verified = verifyStudentSessionToken(headerToken);

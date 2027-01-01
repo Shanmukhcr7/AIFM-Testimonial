@@ -1,12 +1,14 @@
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { createSubmission, toPublicSubmissionView } from "@/lib/submission-service";
+import { buildInitialVideosMap, toPublicSubmissionView } from "@/lib/submission-service";
 import {
   checkRateLimit,
   createStudentSessionToken,
   getClientIp,
   STUDENT_COOKIE_NAME,
 } from "@/lib/security";
+import type { SubmissionRecord } from "@/types/submission";
 
 const createSubmissionSchema = z.object({
   studentName: z
@@ -35,7 +37,7 @@ const createSubmissionSchema = z.object({
 export async function POST(req: NextRequest) {
   try {
     const ip = getClientIp(req);
-    const rate = checkRateLimit(`create_sub:${ip}`, 15, 10 * 60 * 1000);
+    const rate = checkRateLimit(`create_sub:${ip}`, 20, 10 * 60 * 1000);
     if (!rate.allowed) {
       return NextResponse.json(
         { error: `Too many requests. Please try again in ${rate.retryAfterSeconds}s.` },
@@ -50,8 +52,37 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: firstError }, { status: 400 });
     }
 
-    const record = await createSubmission(parsed.data);
-    const sessionToken = createStudentSessionToken(record.submissionId);
+    const year = new Date().getFullYear();
+    const randomSuffix = String(crypto.randomInt(100000, 999999));
+    const submissionId = `AIFM-${year}-${randomSuffix}`;
+    const now = new Date().toISOString();
+
+    const record: SubmissionRecord = {
+      submissionId,
+      studentName: parsed.data.studentName,
+      whatsappNumber: parsed.data.whatsappNumber,
+      countryCode: parsed.data.countryCode,
+      consentAccepted: parsed.data.consentAccepted,
+      consentTimestamp: now,
+      promotionalConsent: parsed.data.promotionalConsent,
+      submissionStatus: "started",
+      reviewStatus: "pending",
+      currentQuestion: 1,
+      createdAt: now,
+      updatedAt: now,
+      completedAt: null,
+      googleDriveFolderId: null,
+      googleDriveFolderUrl: null,
+      videos: buildInitialVideosMap(),
+    };
+
+    const sessionToken = createStudentSessionToken(submissionId, {
+      studentName: record.studentName,
+      countryCode: record.countryCode,
+      whatsappNumber: record.whatsappNumber,
+      consentAccepted: record.consentAccepted,
+      promotionalConsent: record.promotionalConsent,
+    });
 
     const response = NextResponse.json(
       {

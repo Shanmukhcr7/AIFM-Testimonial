@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { mutateDb, type UploadSessionMeta } from "@/lib/local-db";
-import { deleteDriveFile } from "@/lib/google-drive";
+import type { UploadSessionMeta } from "@/lib/local-db";
 import { getAuthenticatedStudentSession, verifyJsonToken } from "@/lib/security";
-import { toPublicSubmissionView } from "@/lib/submission-service";
+import { buildInitialVideosMap } from "@/lib/submission-service";
 import { buildWhatsAppUrl } from "@/lib/utils";
+import type { PublicSubmissionView } from "@/types/submission";
 
 export async function PUT(req: NextRequest) {
   try {
@@ -24,7 +24,6 @@ export async function PUT(req: NextRequest) {
     }
 
     const uploadMeta = verifyJsonToken<UploadSessionMeta>(uploadSessionId);
-
     if (!uploadMeta) {
       return NextResponse.json(
         { error: "Upload session expired or invalid." },
@@ -57,27 +56,13 @@ export async function PUT(req: NextRequest) {
 
     if (!driveRes.ok) {
       const errText = await driveRes.text();
-      await mutateDb((draft) => {
-        const sub = draft.submissions[session.submissionId];
-        if (sub) {
-          sub.updatedAt = new Date().toISOString();
-          if (uploadMeta.questionNumber > 0) {
-            const vid = sub.videos[String(uploadMeta.questionNumber)];
-            if (vid) vid.uploadStatus = "failed";
-          }
-        }
-      });
       return NextResponse.json(
         { error: `Upload failed (${driveRes.status}): ${errText}` },
         { status: 502 }
       );
     }
 
-    const driveFile = (await driveRes.json()) as {
-      id: string;
-      size?: string;
-    };
-
+    const driveFile = (await driveRes.json()) as { id: string };
     if (!driveFile.id) {
       return NextResponse.json(
         { error: "Storage did not return a file ID." },
@@ -85,80 +70,35 @@ export async function PUT(req: NextRequest) {
       );
     }
 
-    if (
-      uploadMeta.previousDriveFileId &&
-      uploadMeta.previousDriveFileId !== driveFile.id
-    ) {
-      await deleteDriveFile(uploadMeta.previousDriveFileId);
+    const now = new Date().toISOString();
+    const studentName = session.studentName ?? "Student";
+    const videos = buildInitialVideosMap();
+    for (let n = 1; n <= 5; n++) {
+      videos[String(n)].uploadStatus = "uploaded";
+      videos[String(n)].uploadedAt = now;
     }
 
-    const now = new Date().toISOString();
-    const verifiedSize = Number(driveFile.size ?? 0) || uploadMeta.fileSize;
-
-    const updated = await mutateDb((draft) => {
-      const sub = draft.submissions[session.submissionId];
-      if (!sub) return null;
-
-      if (uploadMeta.questionNumber === 0) {
-        // Single combined full testimonial video — mark all 5 questions & submission complete
-        sub.fullVideo = {
-          driveFileId: driveFile.id,
-          fileName: uploadMeta.fileName,
-          mimeType: uploadMeta.mimeType,
-          fileSize: verifiedSize,
-          uploadedAt: now,
-        };
-        for (let n = 1; n <= 5; n++) {
-          const vid = sub.videos[String(n)];
-          if (vid) {
-            vid.uploadStatus = "uploaded";
-            vid.uploadedAt = now;
-            vid.updatedAt = now;
-          }
-        }
-        sub.submissionStatus = "completed";
-        sub.completedAt = now;
-        sub.updatedAt = now;
-        return sub;
-      }
-
-      const qKey = String(uploadMeta.questionNumber);
-      const vid = sub.videos[qKey];
-      if (vid) {
-        vid.driveFileId = driveFile.id;
-        vid.fileName = uploadMeta.fileName;
-        vid.mimeType = uploadMeta.mimeType;
-        vid.fileSize = verifiedSize;
-        vid.uploadStatus = "uploaded";
-        vid.uploadedAt = now;
-        vid.updatedAt = now;
-      }
-
-      const allUploaded = [1, 2, 3, 4, 5].every(
-        (n) => sub.videos[String(n)]?.uploadStatus === "uploaded"
-      );
-      sub.submissionStatus = allUploaded ? "ready_for_review" : "recording";
-      if (uploadMeta.questionNumber < 5) {
-        sub.currentQuestion = Math.max(
-          sub.currentQuestion,
-          uploadMeta.questionNumber + 1
-        ) as 1 | 2 | 3 | 4 | 5;
-      } else {
-        sub.currentQuestion = 5;
-      }
-      sub.updatedAt = now;
-      return sub;
-    });
+    const view: PublicSubmissionView = {
+      submissionId: session.submissionId,
+      studentName,
+      whatsappNumber: session.whatsappNumber ?? "",
+      countryCode: session.countryCode ?? "+91",
+      consentAccepted: Boolean(session.consentAccepted ?? true),
+      promotionalConsent: Boolean(session.promotionalConsent ?? true),
+      submissionStatus: "completed",
+      currentQuestion: 5,
+      completedAt: now,
+      videos,
+    };
 
     const whatsappDest = process.env.WHATSAPP_NUMBER ?? "";
-    const whatsappUrl =
-      updated && updated.submissionStatus === "completed" && whatsappDest
-        ? buildWhatsAppUrl(whatsappDest, updated.studentName, updated.submissionId)
-        : null;
+    const whatsappUrl = whatsappDest
+      ? buildWhatsAppUrl(whatsappDest, studentName, session.submissionId)
+      : null;
 
     return NextResponse.json({
       completed: true,
-      submission: updated ? toPublicSubmissionView(updated) : null,
+      submission: view,
       whatsappUrl,
     });
   } catch (err) {

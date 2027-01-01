@@ -27,6 +27,7 @@ import {
   saveLocalRecording,
 } from "@/lib/indexeddb";
 import { fetchStudentApi } from "@/lib/student-session-client";
+import { preloadFFmpeg } from "@/lib/video-stitcher";
 import { formatDuration } from "@/lib/utils";
 import type { PublicSubmissionView } from "@/types/submission";
 
@@ -112,13 +113,14 @@ export function RecordingStudio() {
   }, []);
 
   useEffect(() => {
+    preloadFFmpeg();
     let cancelled = false;
     async function loadSession() {
       try {
         const res = await fetchStudentApi("/api/submissions/me");
         if (!res.ok) {
           if (res.status === 401) {
-            router.replace("/start");
+            router.replace("/");
             return;
           }
           throw new Error("Unable to load your studio session.");
@@ -130,13 +132,26 @@ export function RecordingStudio() {
           router.replace("/complete");
           return;
         }
+
+        // Restore local recorded state from IndexedDB
+        let firstUnrecorded = 1;
+        for (let q = 1; q <= 5; q++) {
+          const rec = await getLocalRecording(sub.submissionId, q).catch(() => null);
+          if (rec && rec.blob && rec.blob.size > 0) {
+            sub.videos[String(q)].uploadStatus = "recorded";
+            sub.videos[String(q)].fileSize = rec.blob.size;
+            sub.videos[String(q)].mimeType = rec.mimeType;
+            if (firstUnrecorded === q) firstUnrecorded = Math.min(5, q + 1);
+          }
+        }
+
         setSubmission(sub);
 
         const qParam = Number(searchParams.get("q"));
         if (qParam >= 1 && qParam <= 5) {
           setCurrentQuestionNum(qParam);
         } else {
-          setCurrentQuestionNum(sub.currentQuestion || 1);
+          setCurrentQuestionNum(firstUnrecorded);
         }
       } catch (err) {
         if (!cancelled) {
@@ -367,7 +382,6 @@ export function RecordingStudio() {
   async function handleSaveAndContinue() {
     if (!recordedBlob || !submission) return;
     setSaveError(null);
-    setPhase("saving");
 
     try {
       await saveLocalRecording(
@@ -378,26 +392,17 @@ export function RecordingStudio() {
         elapsedSeconds
       );
 
-      const res = await fetchStudentApi("/api/submissions/me", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          recordedQuestion: {
-            questionNumber: currentQuestionNum,
-            mimeType: recordedMimeType || recordedBlob.type || "video/webm",
-            fileSize: recordedBlob.size,
-          },
-        }),
+      setSubmission((prev) => {
+        if (!prev) return prev;
+        const nextVideos = { ...prev.videos };
+        nextVideos[String(currentQuestionNum)] = {
+          ...nextVideos[String(currentQuestionNum)],
+          uploadStatus: "recorded",
+          fileSize: recordedBlob.size,
+          mimeType: recordedMimeType || recordedBlob.type || "video/webm",
+        };
+        return { ...prev, videos: nextVideos };
       });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to save recording progress.");
-      }
-
-      if (data.submission) {
-        setSubmission(data.submission);
-      }
 
       revokePreviewUrl();
       setRecordedBlob(null);
@@ -412,21 +417,16 @@ export function RecordingStudio() {
       setSaveError(
         err instanceof Error
           ? err.message
-          : "Could not save your recording. Please retry."
+          : "Could not save your recording locally. Please retry."
       );
     }
   }
 
-  async function handleSelectQuestion(qNum: number) {
+  function handleSelectQuestion(qNum: number) {
     if (phase === "recording" || phase === "paused" || phase === "saving") {
       return;
     }
     setCurrentQuestionNum(qNum);
-    await fetchStudentApi("/api/submissions/me", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ currentQuestion: qNum }),
-    }).catch(() => {});
   }
 
   if (loadingSession) {
@@ -446,7 +446,7 @@ export function RecordingStudio() {
         <p className="mt-2 max-w-md text-sm text-[#64748B]">
           {sessionError || "Please enter your details to begin recording."}
         </p>
-        <Link href="/start" className="mt-6">
+        <Link href="/" className="mt-6">
           <Button>Enter Your Details</Button>
         </Link>
       </div>
@@ -525,8 +525,8 @@ export function RecordingStudio() {
               </p>
             </div>
 
-            {/* 16:9 Rounded Camera Preview */}
-            <div className="relative mx-auto w-full max-w-xl overflow-hidden rounded-2xl border border-[#E9EDF3] bg-[#F8FAFC] shadow-[0_4px_20px_rgba(23,32,51,0.06)] aspect-video">
+            {/* Compact 16:9 Rounded Camera Preview */}
+            <div className="relative mx-auto w-full max-w-[320px] sm:max-w-[400px] overflow-hidden rounded-2xl border border-[#E9EDF3] bg-[#F8FAFC] shadow-[0_4px_20px_rgba(23,32,51,0.06)] aspect-video">
               {(phase === "initializing" ||
                 phase === "ready" ||
                 phase === "recording" ||
