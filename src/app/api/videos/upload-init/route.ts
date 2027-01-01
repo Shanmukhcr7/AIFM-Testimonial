@@ -1,4 +1,3 @@
-import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { mutateDb } from "@/lib/local-db";
@@ -16,6 +15,7 @@ import {
   checkRateLimit,
   getAuthenticatedStudentSession,
   getClientIp,
+  signJsonToken,
 } from "@/lib/security";
 import { getSubmissionById } from "@/lib/submission-service";
 import { getExtensionFromMimeType } from "@/lib/utils";
@@ -100,22 +100,20 @@ export async function POST(req: NextRequest) {
       fileSize,
     });
 
-    const uploadSessionId = crypto.randomBytes(16).toString("hex");
     const now = new Date().toISOString();
+    const uploadSessionId = signJsonToken({
+      submissionId: submission.submissionId,
+      questionNumber,
+      fileName,
+      mimeType: baseMime,
+      fileSize,
+      uploadUri,
+      previousDriveFileId:
+        submission.videos[String(questionNumber)]?.driveFileId ?? null,
+      createdAt: now,
+    });
 
     await mutateDb((db) => {
-      db.uploadSessions[uploadSessionId] = {
-        submissionId: submission.submissionId,
-        questionNumber,
-        fileName,
-        mimeType: baseMime,
-        fileSize,
-        uploadUri,
-        previousDriveFileId:
-          submission.videos[String(questionNumber)]?.driveFileId ?? null,
-        createdAt: now,
-      };
-
       const sub = db.submissions[submission.submissionId];
       if (sub) {
         sub.googleDriveFolderId = folderId;

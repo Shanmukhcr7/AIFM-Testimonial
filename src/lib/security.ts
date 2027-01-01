@@ -51,6 +51,39 @@ export function verifyStudentSessionToken(
   return { submissionId };
 }
 
+export function signJsonToken(data: unknown): string {
+  const encoded = Buffer.from(JSON.stringify(data), "utf8").toString("base64url");
+  const sig = crypto
+    .createHmac("sha256", getSessionSecret())
+    .update(encoded)
+    .digest("hex");
+  return `${encoded}.${sig}`;
+}
+
+export function verifyJsonToken<T>(token: string | null | undefined): T | null {
+  if (!token) return null;
+  const dotIdx = token.lastIndexOf(".");
+  if (dotIdx <= 0) return null;
+
+  const encoded = token.slice(0, dotIdx);
+  const sig = token.slice(dotIdx + 1);
+  const expectedSig = crypto
+    .createHmac("sha256", getSessionSecret())
+    .update(encoded)
+    .digest("hex");
+
+  const sigBuf = Buffer.from(sig, "utf8");
+  const expectedBuf = Buffer.from(expectedSig, "utf8");
+  if (sigBuf.length !== expectedBuf.length) return null;
+  if (!crypto.timingSafeEqual(sigBuf, expectedBuf)) return null;
+
+  try {
+    return JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as T;
+  } catch {
+    return null;
+  }
+}
+
 export async function getAuthenticatedStudentSession(
   req?: NextRequest
 ): Promise<{ submissionId: string } | null> {

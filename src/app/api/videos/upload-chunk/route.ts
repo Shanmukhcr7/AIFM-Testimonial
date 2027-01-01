@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { mutateDb, readDb } from "@/lib/local-db";
+import { mutateDb, type UploadSessionMeta } from "@/lib/local-db";
 import { deleteDriveFile, verifyDriveFile } from "@/lib/google-drive";
-import { getAuthenticatedStudentSession } from "@/lib/security";
+import { getAuthenticatedStudentSession, verifyJsonToken } from "@/lib/security";
 import { toPublicSubmissionView } from "@/lib/submission-service";
 
 export async function PUT(req: NextRequest) {
@@ -22,12 +22,11 @@ export async function PUT(req: NextRequest) {
       );
     }
 
-    const db = await readDb();
-    const uploadMeta = db.uploadSessions[uploadSessionId];
+    const uploadMeta = verifyJsonToken<UploadSessionMeta>(uploadSessionId);
 
     if (!uploadMeta) {
       return NextResponse.json(
-        { error: "Upload session expired or not found." },
+        { error: "Upload session expired or invalid." },
         { status: 404 }
       );
     }
@@ -101,7 +100,6 @@ export async function PUT(req: NextRequest) {
     const qKey = String(uploadMeta.questionNumber);
 
     const updated = await mutateDb((draft) => {
-      delete draft.uploadSessions[uploadSessionId];
       const sub = draft.submissions[session.submissionId];
       if (!sub) return null;
 
