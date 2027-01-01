@@ -19,12 +19,6 @@ export function Navbar({ rightSlot }: NavbarProps) {
               >
                 Privacy
               </Link>
-              <Link
-                href="/admin"
-                className="transition-colors hover:text-[#172033]"
-              >
-                Studio Admin
-              </Link>
             </nav>
           )}
         </div>

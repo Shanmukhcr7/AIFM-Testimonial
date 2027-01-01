@@ -19,9 +19,6 @@ export function Footer() {
           <Link href="/start" className="transition-colors hover:text-[#172033]">
             Share Your Story
           </Link>
-          <Link href="/admin" className="transition-colors hover:text-[#172033]">
-            Admin
-          </Link>
         </div>
       </div>
     </footer>
