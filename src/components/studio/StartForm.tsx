@@ -4,21 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import {
-  AlertCircle,
-  ArrowRight,
-  Check,
-  Phone,
-  ShieldCheck,
-  User,
-} from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { Navbar } from "@/components/ui/Navbar";
 import { Footer } from "@/components/ui/Footer";
 import { CinematicBackground } from "@/components/ui/CinematicBackground";
-import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { ResumeBanner } from "@/components/studio/ResumeBanner";
-import { BRAND, COUNTRY_CODES } from "@/lib/constants";
+import { COUNTRY_CODES } from "@/lib/constants";
 import { saveStudentSession } from "@/lib/student-session-client";
 
 export function StartForm() {
@@ -46,7 +37,7 @@ export function StartForm() {
       setError(
         "Please enter a valid WhatsApp number (6–15 digits, without country code)."
       );
-    return;
+      return;
     }
     if (!consentAccepted) {
       setError("Please accept the recording consent statement to continue.");
@@ -86,171 +77,166 @@ export function StartForm() {
   return (
     <div className="relative flex min-h-screen flex-col">
       <CinematicBackground />
-      <Navbar />
+      <Navbar
+        rightSlot={
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#64748B] transition-colors hover:text-[#172033]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back
+          </Link>
+        }
+      />
 
-      <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-4 py-6 sm:px-6 sm:py-10">
-        <ResumeBanner />
-
+      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-5 py-12 sm:px-6 sm:py-16">
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
+          transition={{ duration: 0.25 }}
         >
-          <div className="mb-5 text-center sm:mb-6">
-            <p className="text-[11px] font-medium tracking-[0.22em] text-[#8B5CF6] uppercase">
-              {BRAND.platform}
-            </p>
-            <h1 className="mt-1.5 font-[family-name:var(--font-ropa-sans)] text-2xl font-bold tracking-wide text-white sm:text-4xl">
-              SHARE YOUR STORY
+          <div className="mb-8">
+            <h1 className="font-[family-name:var(--font-ropa-sans)] text-3xl font-normal tracking-tight text-[#172033] sm:text-4xl">
+              Let&apos;s Get To Know You.
             </h1>
-            <p className="mt-1.5 text-xs text-white/65 sm:text-sm">
-              Enter your details to begin your 5-question video testimonial.
+            <p className="mt-2 text-sm leading-relaxed text-[#64748B] sm:text-base">
+              First, tell us a little about yourself before we begin.
             </p>
           </div>
 
-          <Card className="p-5 sm:p-8">
-            <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-              {error && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 p-3.5 text-xs text-red-200 sm:text-sm"
-                >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
-                  <span>{error}</span>
-                </div>
-              )}
-
-              {/* Full Name */}
-              <div>
-                <label
-                  htmlFor="studentName"
-                  className="mb-1.5 block text-xs font-semibold tracking-wider text-white/80 uppercase"
-                >
-                  Full Name <span className="text-[#3B82F6]">*</span>
-                </label>
-                <div className="relative">
-                  <User className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
-                  <input
-                    id="studentName"
-                    type="text"
-                    required
-                    autoComplete="name"
-                    placeholder="e.g., Rahul Kumar"
-                    value={studentName}
-                    onChange={(e) => setStudentName(e.target.value)}
-                    className="h-12 w-full rounded-xl border border-white/15 bg-[#08090D] pr-4 pl-10 text-base text-white placeholder:text-white/35 focus:border-[#3B82F6] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/30 sm:text-sm"
-                  />
-                </div>
+          <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+            {error && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-700"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
+                <span>{error}</span>
               </div>
+            )}
 
-              {/* Country Code & WhatsApp Number */}
-              <div>
-                <label
-                  htmlFor="whatsappNumber"
-                  className="mb-1.5 block text-xs font-semibold tracking-wider text-white/80 uppercase"
+            {/* Full Name */}
+            <div>
+              <label
+                htmlFor="studentName"
+                className="mb-2 block text-sm font-medium text-[#172033]"
+              >
+                Full Name
+              </label>
+              <input
+                id="studentName"
+                type="text"
+                required
+                autoComplete="name"
+                placeholder="Enter your full name"
+                value={studentName}
+                onChange={(e) => setStudentName(e.target.value)}
+                className="h-12 w-full rounded-xl border border-[#E9EDF3] bg-white px-4 text-base text-[#172033] placeholder:text-[#94A3B8] transition focus:border-[#5277E8] focus:outline-none focus:ring-4 focus:ring-[#5277E8]/10 sm:text-sm"
+              />
+            </div>
+
+            {/* Country Code & WhatsApp Number */}
+            <div>
+              <label
+                htmlFor="whatsappNumber"
+                className="mb-2 block text-sm font-medium text-[#172033]"
+              >
+                WhatsApp Number
+              </label>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <select
+                  aria-label="Country calling code"
+                  value={countryCode}
+                  onChange={(e) => setCountryCode(e.target.value)}
+                  className="h-12 rounded-xl border border-[#E9EDF3] bg-white px-3.5 text-base text-[#172033] transition focus:border-[#5277E8] focus:outline-none focus:ring-4 focus:ring-[#5277E8]/10 sm:w-44 sm:text-sm"
                 >
-                  WhatsApp Number <span className="text-[#3B82F6]">*</span>
-                </label>
-                <div className="flex flex-col gap-2.5 sm:flex-row">
-                  <select
-                    aria-label="Country calling code"
-                    value={countryCode}
-                    onChange={(e) => setCountryCode(e.target.value)}
-                    className="h-12 rounded-xl border border-white/15 bg-[#08090D] px-3.5 text-base text-white focus:border-[#3B82F6] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/30 sm:w-44 sm:text-sm"
-                  >
-                    {COUNTRY_CODES.map((c) => (
-                      <option key={`${c.flag}-${c.code}`} value={c.code}>
-                        {c.code} ({c.country})
-                      </option>
-                    ))}
-                  </select>
-                  <div className="relative flex-1">
-                    <Phone className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/40" />
-                    <input
-                      id="whatsappNumber"
-                      type="tel"
-                      inputMode="numeric"
-                      required
-                      autoComplete="tel-national"
-                      placeholder="9876543210"
-                      value={whatsappNumber}
-                      onChange={(e) => setWhatsappNumber(e.target.value)}
-                      className="h-12 w-full rounded-xl border border-white/15 bg-[#08090D] pr-4 pl-10 text-base text-white placeholder:text-white/35 focus:border-[#3B82F6] focus:outline-none focus:ring-2 focus:ring-[#3B82F6]/30 sm:text-sm"
-                    />
-                  </div>
-                </div>
+                  {COUNTRY_CODES.map((c) => (
+                    <option key={`${c.flag}-${c.code}`} value={c.code}>
+                      {c.code} ({c.country})
+                    </option>
+                  ))}
+                </select>
+                <input
+                  id="whatsappNumber"
+                  type="tel"
+                  inputMode="numeric"
+                  required
+                  autoComplete="tel-national"
+                  placeholder="9876543210"
+                  value={whatsappNumber}
+                  onChange={(e) => setWhatsappNumber(e.target.value)}
+                  className="h-12 flex-1 rounded-xl border border-[#E9EDF3] bg-white px-4 text-base text-[#172033] placeholder:text-[#94A3B8] transition focus:border-[#5277E8] focus:outline-none focus:ring-4 focus:ring-[#5277E8]/10 sm:text-sm"
+                />
               </div>
+            </div>
 
-              {/* Consent */}
-              <div className="space-y-3.5 rounded-xl border border-white/10 bg-[#08090D]/80 p-4">
+            {/* Minimal Consent Section */}
+            <div className="space-y-4 rounded-2xl border border-[#E9EDF3] bg-[#F8FAFC] p-4 sm:p-5">
+              <label className="flex cursor-pointer items-start gap-3">
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={consentAccepted}
+                  onClick={() => setConsentAccepted((v) => !v)}
+                  className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
+                    consentAccepted
+                      ? "border-[#5277E8] bg-[#5277E8] text-white"
+                      : "border-[#CBD5E1] bg-white text-transparent"
+                  }`}
+                >
+                  <Check className="h-3.5 w-3.5" />
+                </button>
+                <span className="text-xs leading-relaxed text-[#172033]">
+                  I agree to record and submit my testimonial videos to AIFM. I
+                  understand that my recordings will be stored securely and may be
+                  used for AIFM promotional and educational purposes, subject to the
+                  permissions I provide.
+                </span>
+              </label>
+
+              <div className="border-t border-[#E9EDF3] pt-3.5">
                 <label className="flex cursor-pointer items-start gap-3">
                   <button
                     type="button"
                     role="checkbox"
-                    aria-checked={consentAccepted}
-                    onClick={() => setConsentAccepted((v) => !v)}
-                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border transition ${
-                      consentAccepted
-                        ? "border-[#3B82F6] bg-[#3B82F6] text-white"
-                        : "border-white/30 bg-transparent text-transparent"
+                    aria-checked={promotionalConsent}
+                    onClick={() => setPromotionalConsent((v) => !v)}
+                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
+                      promotionalConsent
+                        ? "border-[#5277E8] bg-[#5277E8] text-white"
+                        : "border-[#CBD5E1] bg-white text-transparent"
                     }`}
                   >
-                    <Check className="h-4 w-4" />
+                    <Check className="h-3.5 w-3.5" />
                   </button>
-                  <span className="text-xs leading-relaxed text-white/85">
-                    I agree to record and submit my testimonial videos to AIFM. I
-                    understand that my recordings will be stored securely and may be
-                    used for AIFM promotional and educational purposes, subject to the
-                    permissions I provide.{" "}
-                    <span className="text-[#3B82F6]">*</span>
+                  <span className="text-xs leading-relaxed text-[#64748B]">
+                    <strong className="font-medium text-[#172033]">
+                      Optional promotional permission:
+                    </strong>{" "}
+                    Allow AIFM to feature my testimonial on official AIFM channels.
                   </span>
                 </label>
-
-                <div className="border-t border-white/10 pt-3">
-                  <label className="flex cursor-pointer items-start gap-3">
-                    <button
-                      type="button"
-                      role="checkbox"
-                      aria-checked={promotionalConsent}
-                      onClick={() => setPromotionalConsent((v) => !v)}
-                      className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border transition ${
-                        promotionalConsent
-                          ? "border-[#8B5CF6] bg-[#8B5CF6] text-white"
-                          : "border-white/30 bg-transparent text-transparent"
-                      }`}
-                    >
-                      <Check className="h-4 w-4" />
-                    </button>
-                    <span className="text-xs leading-relaxed text-white/70">
-                      <strong className="text-white/90">
-                        Optional Promotional Permission:
-                      </strong>{" "}
-                      Allow AIFM to feature my testimonial clips on AIFM&apos;s
-                      official website and social media channels.
-                    </span>
-                  </label>
-                </div>
               </div>
+            </div>
 
-              <Button
-                type="submit"
-                size="lg"
-                loading={submitting}
-                className="h-13 w-full text-sm font-semibold"
-              >
-                {submitting ? "Starting Studio..." : "START RECORDING"}
-                {!submitting && <ArrowRight className="h-4 w-4" />}
-              </Button>
+            <Button
+              type="submit"
+              size="lg"
+              loading={submitting}
+              className="w-full"
+            >
+              {submitting ? "Preparing Studio..." : "Continue to Recording"}
+              {!submitting && <ArrowRight className="h-4 w-4" />}
+            </Button>
 
-              <p className="flex items-center justify-center gap-1.5 text-center text-xs text-white/45">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#3B82F6]" />
-                Protected by AIFM&apos;s{" "}
-                <Link href="/privacy" className="text-[#3B82F6] hover:underline">
-                  Privacy Policy
-                </Link>
-              </p>
-            </form>
-          </Card>
+            <p className="text-center text-xs text-[#94A3B8]">
+              By continuing, you agree to our{" "}
+              <Link href="/privacy" className="text-[#5277E8] hover:underline">
+                Privacy Policy
+              </Link>
+              .
+            </p>
+          </form>
         </motion.div>
       </main>
 

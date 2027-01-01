@@ -1,74 +1,127 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Film, LayoutDashboard, Settings, Home } from "lucide-react";
+import { usePathname, useSearchParams } from "next/navigation";
+import {
+  CheckCircle2,
+  Clock,
+  Film,
+  Home,
+  LayoutDashboard,
+  Settings,
+} from "lucide-react";
 import { AifmLogo } from "@/components/ui/AifmLogo";
 import { cn } from "@/lib/utils";
 
-const NAV_ITEMS = [
-  { href: "/admin", label: "Overview", icon: LayoutDashboard },
-  { href: "/admin/submissions", label: "Submissions", icon: Film },
-  { href: "/admin/settings", label: "Settings", icon: Settings },
-];
+const SIDEBAR_ITEMS = [
+  { href: "/admin", label: "Overview", icon: LayoutDashboard, match: "exact" },
+  {
+    href: "/admin/submissions",
+    label: "Submissions",
+    icon: Film,
+    match: "submissions-all",
+  },
+  {
+    href: "/admin/submissions?reviewStatus=pending",
+    label: "Pending Reviews",
+    icon: Clock,
+    match: "pending",
+  },
+  {
+    href: "/admin/submissions?reviewStatus=approved",
+    label: "Approved Testimonials",
+    icon: CheckCircle2,
+    match: "approved",
+  },
+  { href: "/admin/settings", label: "Settings", icon: Settings, match: "prefix" },
+] as const;
 
-export function AdminShell({ children }: { children: React.ReactNode }) {
+function AdminSidebarNav() {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const reviewFilter = searchParams.get("reviewStatus");
+
+  function isActive(item: (typeof SIDEBAR_ITEMS)[number]): boolean {
+    if (item.match === "exact") return pathname === item.href;
+    if (item.match === "prefix") return pathname.startsWith(item.href);
+    if (item.match === "pending") {
+      return pathname === "/admin/submissions" && reviewFilter === "pending";
+    }
+    if (item.match === "approved") {
+      return pathname === "/admin/submissions" && reviewFilter === "approved";
+    }
+    return (
+      pathname.startsWith("/admin/submissions") &&
+      reviewFilter !== "pending" &&
+      reviewFilter !== "approved"
+    );
+  }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#08090D] text-white">
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#08090D]/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-8">
-            <AifmLogo href="/admin" size="sm" />
-            <nav className="hidden items-center gap-1 md:flex">
-              {NAV_ITEMS.map((item) => {
-                const active =
-                  item.href === "/admin"
-                    ? pathname === "/admin"
-                    : pathname.startsWith(item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={cn(
-                      "inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition",
-                      active
-                        ? "bg-[#3B82F6]/15 text-[#3B82F6]"
-                        : "text-white/65 hover:bg-white/5 hover:text-white"
-                    )}
-                  >
-                    <item.icon className="h-4 w-4" />
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
+    <>
+      {/* Desktop Sidebar */}
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-[#E9EDF3] bg-white lg:flex">
+        <div className="flex h-16 items-center border-b border-[#E9EDF3] px-6">
+          <AifmLogo href="/admin" size="sm" />
+        </div>
 
+        <nav className="flex-1 space-y-1 p-4">
+          {SIDEBAR_ITEMS.map((item) => {
+            const active = isActive(item);
+            return (
+              <Link
+                key={item.label}
+                href={item.href}
+                className={cn(
+                  "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition",
+                  active
+                    ? "bg-[#EAF0FF] text-[#5277E8]"
+                    : "text-[#64748B] hover:bg-[#F8FAFC] hover:text-[#172033]"
+                )}
+              >
+                <item.icon className="h-4 w-4 shrink-0" />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="border-t border-[#E9EDF3] p-4">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-1.5 text-xs font-medium text-white/70 transition hover:border-white/25 hover:text-white"
+            className="flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-medium text-[#64748B] transition hover:bg-[#F8FAFC] hover:text-[#172033]"
+          >
+            <Home className="h-4 w-4" />
+            Student View
+          </Link>
+        </div>
+      </aside>
+
+      {/* Mobile Header + Horizontal Nav */}
+      <header className="sticky top-0 z-40 border-b border-[#E9EDF3] bg-white lg:hidden">
+        <div className="flex h-14 items-center justify-between px-4">
+          <AifmLogo href="/admin" size="sm" />
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E9EDF3] px-2.5 py-1.5 text-xs font-medium text-[#64748B]"
           >
             <Home className="h-3.5 w-3.5" />
             Student View
           </Link>
         </div>
-
-        {/* Mobile Nav */}
-        <nav className="flex border-t border-white/10 px-4 py-1.5 md:hidden">
-          {NAV_ITEMS.map((item) => {
-            const active =
-              item.href === "/admin"
-                ? pathname === "/admin"
-                : pathname.startsWith(item.href);
+        <nav className="flex gap-1 overflow-x-auto border-t border-[#E9EDF3] px-3 py-2">
+          {SIDEBAR_ITEMS.map((item) => {
+            const active = isActive(item);
             return (
               <Link
-                key={item.href}
+                key={item.label}
                 href={item.href}
                 className={cn(
-                  "flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium",
-                  active ? "bg-[#3B82F6]/15 text-[#3B82F6]" : "text-white/60"
+                  "inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium",
+                  active
+                    ? "bg-[#EAF0FF] text-[#5277E8]"
+                    : "text-[#64748B]"
                 )}
               >
                 <item.icon className="h-3.5 w-3.5" />
@@ -78,9 +131,18 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
       </header>
+    </>
+  );
+}
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
-        {children}
+export function AdminShell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-[#172033] lg:flex-row">
+      <Suspense fallback={<div className="hidden w-64 border-r border-[#E9EDF3] bg-white lg:block" />}>
+        <AdminSidebarNav />
+      </Suspense>
+      <main className="flex-1 p-5 sm:p-8 lg:p-10">
+        <div className="mx-auto max-w-6xl">{children}</div>
       </main>
     </div>
   );

@@ -11,8 +11,6 @@ import {
   Loader2,
   RotateCcw,
   Send,
-  ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { Navbar } from "@/components/ui/Navbar";
 import { Footer } from "@/components/ui/Footer";
@@ -54,7 +52,7 @@ export default function ReviewPage() {
         const res = await fetchStudentApi("/api/submissions/me");
         if (!res.ok) {
           if (res.status === 401) {
-            router.replace("/");
+            router.replace("/start");
             return;
           }
           throw new Error("Unable to load your recordings.");
@@ -121,15 +119,13 @@ export default function ReviewPage() {
         blobs.push(local.blob);
       }
 
-      // 1. Combine all 5 clips into one single video in the browser
-      setUploadStepText("Combining your 5 clips into one story...");
+      setUploadStepText("Combining your five recordings...");
       setUploadPercent(15);
 
       const mimeHint = localVideos[1]?.mimeType || blobs[0]?.type;
       const stitched = await stitchVideosIntoOne(blobs, mimeHint);
 
-      // 2. Upload the single combined video
-      setUploadStepText("Saving your complete AIFM story...");
+      setUploadStepText("Saving your testimonial...");
       setUploadPercent(30);
 
       const result = await uploadVideoToDrive({
@@ -157,21 +153,21 @@ export default function ReviewPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#08090D] text-white">
-        <Loader2 className="h-8 w-8 animate-spin text-[#3B82F6]" />
-        <p className="mt-3 text-sm text-white/60">Loading your recordings...</p>
+      <div className="flex min-h-screen flex-col items-center justify-center bg-white text-[#172033]">
+        <Loader2 className="h-7 w-7 animate-spin text-[#5277E8]" />
+        <p className="mt-3 text-sm text-[#64748B]">Loading your recordings...</p>
       </div>
     );
   }
 
   if (!submission) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#08090D] px-4 text-center text-white">
-        <AlertCircle className="h-10 w-10 text-amber-400" />
-        <p className="mt-3 text-sm text-white/75">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-white px-4 text-center text-[#172033]">
+        <AlertCircle className="h-9 w-9 text-amber-500" />
+        <p className="mt-3 text-sm text-[#64748B]">
           {error || "No active submission found."}
         </p>
-        <Link href="/" className="mt-5">
+        <Link href="/start" className="mt-5">
           <Button>Start New Testimonial</Button>
         </Link>
       </div>
@@ -193,41 +189,38 @@ export default function ReviewPage() {
       <CinematicBackground />
       <Navbar
         rightSlot={
-          <span className="rounded-lg border border-white/10 bg-[#171B3A]/60 px-2.5 py-1 text-xs text-white/80">
+          <span className="rounded-lg border border-[#E9EDF3] bg-[#F8FAFC] px-2.5 py-1 font-mono text-xs text-[#64748B]">
             {submission.submissionId}
           </span>
         }
       />
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6 sm:py-14">
         <motion.div
-          initial={{ opacity: 0, y: 10 }}
+          initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-6 text-center sm:mb-8"
+          transition={{ duration: 0.25 }}
+          className="mb-10 text-center"
         >
-          <p className="text-xs font-medium tracking-[0.22em] text-[#8B5CF6] uppercase">
-            Final Review
-          </p>
-          <h1 className="mt-2 font-[family-name:var(--font-ropa-sans)] text-3xl font-bold tracking-wide text-white sm:text-5xl">
-            YOUR STORY IS ALMOST READY.
+          <h1 className="font-[family-name:var(--font-ropa-sans)] text-3xl font-normal tracking-tight text-[#172033] sm:text-5xl">
+            Your Story, Ready To Share.
           </h1>
-          <p className="mt-2 text-sm text-white/65 sm:text-base">
-            Preview your five clips below. When you submit, AIFM will combine
-            them into one complete video.
+          <p className="mt-3 text-sm text-[#64748B] sm:text-base">
+            Take a moment to review your five recordings.
           </p>
         </motion.div>
 
         {error && (
           <div
             role="alert"
-            className="mb-6 flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200"
+            className="mb-6 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
           >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
             <span>{error}</span>
           </div>
         )}
 
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {TESTIMONIAL_QUESTIONS.map((q) => {
             const local = localVideos[q.number];
             const localUrl = previewUrls[q.number];
@@ -236,54 +229,52 @@ export default function ReviewPage() {
 
             return (
               <Card key={q.number} className="flex flex-col overflow-hidden p-4">
-                <div className="mb-2.5 flex items-start justify-between gap-2">
+                <div className="mb-3 flex items-start justify-between gap-2">
                   <div>
-                    <span className="text-[11px] font-semibold tracking-[0.18em] text-[#3B82F6] uppercase">
+                    <span className="text-[11px] font-medium tracking-[0.12em] text-[#5277E8] uppercase">
                       Question 0{q.number}
                     </span>
-                    <h2 className="mt-0.5 text-sm font-semibold text-white">
+                    <h2 className="mt-0.5 text-sm font-semibold text-[#172033]">
                       {q.shortTitle}
                     </h2>
                   </div>
 
                   {hasVideo ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[#3B82F6]/30 bg-[#3B82F6]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#3B82F6]">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#EAF8F1] px-2.5 py-0.5 text-[11px] font-medium text-[#16A36A]">
                       <CheckCircle2 className="h-3 w-3" />
-                      Attached
+                      Recorded
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">
+                    <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-700">
                       Missing
                     </span>
                   )}
                 </div>
 
-                <div className="relative mx-auto w-full max-w-[300px] aspect-video overflow-hidden rounded-xl border border-white/10 bg-black sm:max-w-none">
+                <div className="relative aspect-video overflow-hidden rounded-xl border border-[#E9EDF3] bg-[#F8FAFC]">
                   {hasVideo ? (
                     <video
                       src={localUrl}
                       controls
                       preload="metadata"
                       playsInline
-                      className="h-full w-full object-contain"
+                      className="h-full w-full object-contain bg-black"
                     />
                   ) : (
-                    <div className="flex h-full flex-col items-center justify-center text-white/40">
+                    <div className="flex h-full flex-col items-center justify-center text-[#94A3B8]">
                       <Film className="h-7 w-7" />
                       <span className="mt-1.5 text-xs">Not recorded yet</span>
                     </div>
                   )}
                 </div>
 
-                <div className="mt-3 flex items-center justify-between gap-3">
-                  <span className="text-xs text-white/45">
-                    {hasVideo && fileSize
-                      ? formatBytes(fileSize)
-                      : "Pending recording"}
+                <div className="mt-3.5 flex items-center justify-between gap-3">
+                  <span className="text-xs text-[#94A3B8]">
+                    {hasVideo && fileSize ? formatBytes(fileSize) : "Pending"}
                   </span>
 
                   <Link href={`/record?q=${q.number}`}>
-                    <Button variant="secondary" size="sm" disabled={submitting}>
+                    <Button variant="outline" size="sm" disabled={submitting}>
                       <RotateCcw className="h-3.5 w-3.5" />
                       {hasVideo ? "Retake" : "Record"}
                     </Button>
@@ -294,21 +285,17 @@ export default function ReviewPage() {
           })}
         </div>
 
-        {/* Final Submit Box */}
-        <Card className="mt-6 p-5 sm:mt-8 sm:p-7">
+        {/* Final Submit Bar */}
+        <Card className="mt-8 p-6 sm:p-8">
           <div className="flex flex-col items-start justify-between gap-5 sm:flex-row sm:items-center">
             <div>
-              <h3 className="text-lg font-semibold text-white">
+              <h3 className="text-base font-semibold text-[#172033]">
                 Ready to submit, {submission.studentName}?
               </h3>
-              <p className="mt-1 text-xs leading-relaxed text-white/60 sm:text-sm">
+              <p className="mt-1 text-sm text-[#64748B]">
                 {allReady
-                  ? "All five clips are attached and ready to be merged into your final AIFM story."
+                  ? "All five clips are ready to be combined and submitted."
                   : "Please record all five questions before submitting."}
-              </p>
-              <p className="mt-2 flex items-center gap-1.5 text-xs text-white/45">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#3B82F6]" />
-                Submission ID: {submission.submissionId}
               </p>
             </div>
 
@@ -319,7 +306,7 @@ export default function ReviewPage() {
               className="w-full shrink-0 sm:w-auto"
             >
               <Send className="h-4 w-4" />
-              SUBMIT MY TESTIMONIAL
+              Submit My Testimonial
             </Button>
           </div>
         </Card>
@@ -330,41 +317,41 @@ export default function ReviewPage() {
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#172033]/35 p-4 backdrop-blur-xs"
         >
-          <Card className="w-full max-w-md p-6">
+          <Card className="w-full max-w-md p-6 shadow-xl">
             {submitting ? (
               <div className="py-4 text-center">
-                <Sparkles className="mx-auto h-10 w-10 animate-pulse text-[#8B5CF6]" />
-                <h3 className="mt-4 font-[family-name:var(--font-ropa-sans)] text-xl font-bold text-white">
-                  FINALIZING YOUR STORY
+                <Loader2 className="mx-auto h-9 w-9 animate-spin text-[#5277E8]" />
+                <h3 className="mt-4 font-[family-name:var(--font-ropa-sans)] text-xl font-normal text-[#172033]">
+                  Submitting Your Story
                 </h3>
-                <p className="mt-2 text-xs text-white/75">{uploadStepText}</p>
-                <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-white/15">
+                <p className="mt-1.5 text-xs text-[#64748B]">{uploadStepText}</p>
+                <div className="mt-5 h-1.5 w-full overflow-hidden rounded-full bg-[#E9EDF3]">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#3B82F6] to-[#8B5CF6] transition-all duration-300"
+                    className="h-full rounded-full bg-[#5277E8] transition-all duration-300"
                     style={{ width: `${uploadPercent}%` }}
                   />
                 </div>
-                <p className="mt-2 font-mono text-xs text-white/70">
-                  {uploadPercent}% — Please keep this tab open
+                <p className="mt-2 font-mono text-xs text-[#64748B]">
+                  {uploadPercent}%
                 </p>
               </div>
             ) : (
               <>
-                <h3 className="font-[family-name:var(--font-ropa-sans)] text-xl font-bold text-white">
-                  CONFIRM FINAL SUBMISSION
+                <h3 className="font-[family-name:var(--font-ropa-sans)] text-xl font-normal text-[#172033]">
+                  Submit Your Testimonial?
                 </h3>
-                <p className="mt-2 text-sm leading-relaxed text-white/70">
-                  Your five clips will be combined into one full testimonial
-                  video and submitted to AIFM. Ready to proceed?
+                <p className="mt-2 text-sm leading-relaxed text-[#64748B]">
+                  Your five recordings will be combined into one complete video and
+                  submitted to AIFM.
                 </p>
                 <div className="mt-6 flex items-center justify-end gap-3">
                   <Button variant="ghost" onClick={() => setConfirmOpen(false)}>
                     Cancel
                   </Button>
                   <Button onClick={handleFinalSubmit}>
-                    Submit Full Story
+                    Submit My Testimonial
                   </Button>
                 </div>
               </>

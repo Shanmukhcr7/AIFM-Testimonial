@@ -29,17 +29,16 @@ export function ResumeBanner() {
     session.submissionStatus === "ready_for_review" ? "/review" : "/record";
 
   return (
-    <div className="mx-auto mb-8 flex max-w-2xl flex-col items-center justify-between gap-3 rounded-2xl border border-[#3B82F6]/30 bg-[#171B3A]/60 px-5 py-3.5 text-sm sm:flex-row">
-      <div className="flex items-center gap-3">
-        <RotateCcw className="h-4 w-4 shrink-0 text-[#3B82F6]" />
-        <span className="text-white/85">
-          Welcome back, <strong className="text-white">{session.studentName}</strong>{" "}
-          <span className="text-white/50">({session.submissionId})</span>
+    <div className="mx-auto mb-8 flex max-w-xl flex-col items-center justify-between gap-3 rounded-2xl border border-[#E9EDF3] bg-[#F5F7FB] px-4 py-3 text-sm sm:flex-row">
+      <div className="flex items-center gap-2.5 text-[#172033]">
+        <RotateCcw className="h-4 w-4 shrink-0 text-[#5277E8]" />
+        <span>
+          Welcome back, <strong className="font-semibold">{session.studentName}</strong>
         </span>
       </div>
       <Link
         href={targetHref}
-        className="inline-flex items-center gap-1.5 rounded-lg bg-[#3B82F6] px-4 py-1.5 text-xs font-semibold text-white transition hover:brightness-110"
+        className="inline-flex items-center gap-1.5 rounded-xl bg-[#5277E8] px-4 py-1.5 text-xs font-medium text-white transition hover:bg-[#4366D6]"
       >
         Resume Recording
         <ArrowRight className="h-3.5 w-3.5" />

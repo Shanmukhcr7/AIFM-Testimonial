@@ -24,20 +24,21 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ) => {
     const variants = {
       primary:
-        "bg-gradient-to-r from-[#3B82F6] to-[#8B5CF6] text-white shadow-lg shadow-[#3B82F6]/25 hover:shadow-[#3B82F6]/40 hover:brightness-110 active:scale-[0.99]",
+        "bg-[#5277E8] text-white shadow-sm hover:bg-[#4366D6] active:scale-[0.99]",
       secondary:
-        "bg-[#171B3A] text-white border border-white/15 hover:bg-[#1f254f] hover:border-[#3B82F6]/40",
+        "bg-[#F5F7FB] text-[#172033] border border-[#E9EDF3] hover:bg-[#EAF0FF] hover:border-[#5277E8]/30",
       outline:
-        "bg-transparent text-white border border-white/20 hover:border-[#3B82F6] hover:bg-[#3B82F6]/10",
-      ghost: "bg-transparent text-white/75 hover:text-white hover:bg-white/5",
+        "bg-white text-[#172033] border border-[#E9EDF3] hover:bg-[#F8FAFC] hover:border-[#CBD5E1]",
+      ghost:
+        "bg-transparent text-[#64748B] hover:text-[#172033] hover:bg-[#F5F7FB]",
       danger:
-        "bg-red-600/90 text-white hover:bg-red-600 shadow-lg shadow-red-600/20",
+        "bg-red-600 text-white shadow-sm hover:bg-red-700 active:scale-[0.99]",
     }[variant];
 
     const sizes = {
       sm: "h-9 px-3.5 text-xs rounded-lg gap-1.5",
       md: "h-11 px-5 text-sm rounded-xl gap-2",
-      lg: "h-13 px-7 text-base rounded-xl gap-2.5",
+      lg: "h-12 px-6 text-sm rounded-xl gap-2",
     }[size];
 
     return (
@@ -45,7 +46,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         disabled={disabled || loading}
         className={cn(
-          "inline-flex items-center justify-center font-medium tracking-wide transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:ring-offset-2 focus-visible:ring-offset-[#08090D] disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
+          "inline-flex items-center justify-center font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5277E8]/40 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
           variants,
           sizes,
           className

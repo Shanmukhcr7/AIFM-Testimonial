@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { StartForm } from "@/components/studio/StartForm";
 
-export default function StartRedirectPage() {
-  redirect("/");
+export default function StartPage() {
+  return <StartForm />;
 }

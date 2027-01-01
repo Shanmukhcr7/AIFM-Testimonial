@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Roboto, Ropa_Sans } from "next/font/google";
+import { Inter, Ropa_Sans } from "next/font/google";
 import "./globals.css";
 
-const roboto = Roboto({
-  weight: ["300", "400", "500", "700"],
+const inter = Inter({
+  weight: ["400", "500", "600", "700"],
   subsets: ["latin"],
-  variable: "--font-roboto",
+  variable: "--font-inter",
   display: "swap",
 });
 
@@ -22,12 +22,12 @@ export const metadata: Metadata = {
     template: "%s | AIFM Student Stories",
   },
   description:
-    "AIFM Student Stories — Your Imagination. Your Film. Your Story. Submit your AI filmmaking learning experience with AIFM.",
+    "AIFM Student Stories — Share your AI filmmaking learning experience with AIFM.",
   keywords: ["AIFM", "AI Filmmaking", "Student Stories", "Video Testimonials"],
   authors: [{ name: "AIFM" }],
   openGraph: {
     title: "AIFM Student Stories",
-    description: "YOUR IMAGINATION. YOUR FILM. YOUR STORY.",
+    description: "Every Creator Has A Story.",
     type: "website",
     siteName: "AIFM Student Stories",
   },
@@ -37,7 +37,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
-  themeColor: "#08090D",
+  themeColor: "#FFFFFF",
 };
 
 export default function RootLayout({
@@ -48,9 +48,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${roboto.variable} ${ropaSans.variable} dark h-full antialiased`}
+      className={`${inter.variable} ${ropaSans.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#08090D] text-white selection:bg-[#3B82F6]/30 selection:text-white">
+      <body className="min-h-full flex flex-col bg-white text-[#172033] selection:bg-[#EAF0FF] selection:text-[#172033]">
         {children}
       </body>
     </html>

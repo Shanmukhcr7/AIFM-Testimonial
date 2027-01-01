@@ -15,59 +15,47 @@ export function AifmLogo({
   className,
 }: AifmLogoProps) {
   const sizes = {
-    sm: { box: "h-8 w-8", text: "text-lg", sub: "text-[10px]" },
-    md: { box: "h-10 w-10", text: "text-xl", sub: "text-[11px]" },
-    lg: { box: "h-12 w-12", text: "text-2xl", sub: "text-xs" },
+    sm: { box: "h-8 w-8", text: "text-base", sub: "text-[10px]" },
+    md: { box: "h-9 w-9", text: "text-lg", sub: "text-[11px]" },
+    lg: { box: "h-11 w-11", text: "text-xl", sub: "text-xs" },
   }[size];
 
   const content = (
-    <div className={cn("inline-flex items-center gap-3 group", className)}>
+    <div className={cn("inline-flex items-center gap-2.5 group", className)}>
       <div
         className={cn(
           sizes.box,
-          "relative flex items-center justify-center rounded-xl bg-gradient-to-br from-[#3B82F6] to-[#8B5CF6] p-[1px] shadow-lg shadow-[#3B82F6]/20 transition-transform duration-300 group-hover:scale-105"
+          "flex items-center justify-center rounded-xl border border-[#E9EDF3] bg-[#EAF0FF] transition-transform duration-200 group-hover:scale-[1.03]"
         )}
       >
-        <div className="flex h-full w-full items-center justify-center rounded-[11px] bg-[#08090D]">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            className="h-5 w-5 text-white"
-            aria-hidden="true"
-          >
-            <path
-              d="M4 7.5C4 6.11929 5.11929 5 6.5 5H13.5C14.8807 5 16 6.11929 16 7.5V16.5C16 17.8807 14.8807 19 13.5 19H6.5C5.11929 19 4 17.8807 4 16.5V7.5Z"
-              stroke="url(#aifmLogoGrad)"
-              strokeWidth="1.75"
-            />
-            <path
-              d="M16 10L20.5 7.5V16.5L16 14V10Z"
-              stroke="url(#aifmLogoGrad)"
-              strokeWidth="1.75"
-              strokeLinejoin="round"
-            />
-            <circle cx="10" cy="12" r="2.2" fill="#3B82F6" />
-            <defs>
-              <linearGradient
-                id="aifmLogoGrad"
-                x1="4"
-                y1="5"
-                x2="20.5"
-                y2="19"
-                gradientUnits="userSpaceOnUse"
-              >
-                <stop stopColor="#3B82F6" />
-                <stop offset="1" stopColor="#8B5CF6" />
-              </linearGradient>
-            </defs>
-          </svg>
-        </div>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          className="h-4.5 w-4.5 text-[#5277E8]"
+          aria-hidden="true"
+        >
+          <rect
+            x="3.5"
+            y="5.5"
+            width="12.5"
+            height="13"
+            rx="2.5"
+            stroke="currentColor"
+            strokeWidth="1.75"
+          />
+          <path
+            d="M16 9.8L20.5 7.4V16.6L16 14.2V9.8Z"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinejoin="round"
+          />
+        </svg>
       </div>
       <div className="flex flex-col leading-none">
         <span
           className={cn(
             sizes.text,
-            "font-bold tracking-[0.16em] text-white font-[family-name:var(--font-ropa-sans)]"
+            "font-semibold tracking-[0.14em] text-[#172033] font-[family-name:var(--font-ropa-sans)]"
           )}
         >
           AIFM
@@ -76,7 +64,7 @@ export function AifmLogo({
           <span
             className={cn(
               sizes.sub,
-              "mt-1 font-medium tracking-[0.22em] text-[#8B5CF6] uppercase"
+              "mt-0.5 font-medium tracking-[0.06em] text-[#64748B]"
             )}
           >
             Student Stories
