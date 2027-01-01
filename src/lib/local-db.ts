@@ -65,9 +65,9 @@ async function getVercelDriveClient() {
   const redirectUri = process.env.GOOGLE_REDIRECT_URI;
   const refreshToken = process.env.GOOGLE_REFRESH_TOKEN;
 
-  if (!clientId || !clientSecret || !redirectUri || !refreshToken) {
+  if (!clientId || !clientSecret || !refreshToken) {
     throw new Error(
-      "On Vercel, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI, and GOOGLE_REFRESH_TOKEN must be set."
+      "On Vercel, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REFRESH_TOKEN must be set in Environment Variables."
     );
   }
 

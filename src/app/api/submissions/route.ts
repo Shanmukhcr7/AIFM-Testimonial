@@ -73,7 +73,12 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error("POST /api/submissions error:", err);
     return NextResponse.json(
-      { error: "Unable to start your testimonial session. Please try again." },
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : "Unable to start your testimonial session. Please try again.",
+      },
       { status: 500 }
     );
   }
